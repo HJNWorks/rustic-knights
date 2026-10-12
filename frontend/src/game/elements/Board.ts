@@ -3,11 +3,40 @@ import { Scene, AbstractMesh } from '@babylonjs/core';
 
 import { Square } from './Square';
 import { Piece, createPiece } from './Piece';
-import { Position, ChessPieceType, SquareHighlightState, PlayedMoveFlags } from '../../types/chess';
+import {
+  Position,
+  ChessColor,
+  ChessPieceType,
+  SquareHighlightState,
+  PlayedMoveFlags,
+} from '../../types/chess';
 import { BOARD_SIZE, SQUARE_SIZE, BOARD_OFFSET, COLORS } from '../../util/constants';
-import { animateMeshTo, animateScaleToZero } from '../rendering/tween';
+import {
+  animateMeshTo,
+  animateRotationTo,
+  animateScaleTo,
+  delayFrames,
+  MOVE_ANIMATION_FRAMES,
+} from '../rendering/tween';
 import { THEMES, type SceneTheme } from '../appearance';
-import { buildEnvironment, disposeEnvironment } from './Environment';
+import {
+  buildEnvironment,
+  disposeEnvironment,
+  TRAY_PIECE_SCALE,
+  TRAY_SURFACE_Y,
+  traySlotPosition,
+} from './Environment';
+
+type GraveRow = 'pawn' | 'officer';
+const START_COUNTS: Record<ChessPieceType, number> = {
+  pawn: 8,
+  rook: 2,
+  knight: 2,
+  bishop: 2,
+  queen: 1,
+  king: 1,
+};
+const OFFICER_ORDER: ChessPieceType[] = ['rook', 'knight', 'bishop', 'queen'];
 
 interface LabelTile {
   text: string;
@@ -24,6 +53,11 @@ export class Board {
   private theme: SceneTheme = THEMES['rustic-table'];
   private environment: BABYLON.Mesh[] = [];
   private labelTiles: LabelTile[] = [];
+  /** Captured pieces, keyed by the capturer whose tray they stand on. */
+  private graveyard: Record<ChessColor, Record<GraveRow, Piece[]>> = {
+    white: { pawn: [], officer: [] },
+    black: { pawn: [], officer: [] },
+  };
 
   // TODO: export to types?
   private savedState: {
@@ -367,17 +401,7 @@ export class Board {
       }
     }
     if (captured) {
-      const capturedRef = captured;
-      const capturedMesh = capturedRef.getMesh();
-      if (capturedMesh) {
-        animations.push(
-          animateScaleToZero(capturedMesh).then(() => {
-            this.disposePieceMesh(capturedRef);
-          })
-        );
-      } else {
-        this.disposePieceMesh(capturedRef);
-      }
+      animations.push(this.captureBeat(mover, captured));
     }
 
     await Promise.all(animations);
@@ -387,6 +411,148 @@ export class Board {
     }
 
     return flags.capturedType;
+  }
+
+  /**
+   * Park `captured` on the capturer's tray. The beat depends on the capturing piece
+   * (docs/rendering/animations.md) and the whole sequence stays under ~350 ms.
+   */
+  private async captureBeat(capturer: Piece, captured: Piece): Promise<void> {
+    const mesh = captured.getMesh();
+    const owner = capturer.getColor();
+    const row: GraveRow = captured.getType() === 'pawn' ? 'pawn' : 'officer';
+    const slot = traySlotPosition(owner, row, this.graveyard[owner][row].length);
+    this.graveyard[owner][row].push(captured);
+    if (!mesh) {
+      return;
+    }
+    this.makeInert(mesh);
+
+    const towardTray = owner === 'white' ? -1 : 1;
+    const baseRotation = mesh.rotation.clone();
+    const baseScaling = mesh.scaling.clone();
+    const capturerType = capturer.getType();
+    const tip = capturerType === 'knight' ? 1.1 : 0.45;
+
+    const capturedPath = (async () => {
+      await animateRotationTo(
+        mesh,
+        new BABYLON.Vector3(baseRotation.x + tip * towardTray, baseRotation.y, baseRotation.z),
+        6
+      );
+      await Promise.all([
+        animateMeshTo(mesh, slot),
+        animateRotationTo(mesh, baseRotation),
+        animateScaleTo(mesh, baseScaling.scale(TRAY_PIECE_SCALE)),
+      ]);
+    })();
+
+    const capturerMesh = capturer.getMesh();
+    const capturerPath = (async () => {
+      if (
+        !capturerMesh ||
+        (capturerType !== 'knight' && capturerType !== 'rook' && capturerType !== 'queen')
+      ) {
+        return;
+      }
+      await delayFrames(MOVE_ANIMATION_FRAMES);
+      if (capturerType === 'knight') {
+        const rest = capturerMesh.rotation.clone();
+        const rear = capturer.getColor() === 'white' ? -0.35 : 0.35;
+        await animateRotationTo(
+          capturerMesh,
+          new BABYLON.Vector3(rest.x + rear, rest.y, rest.z),
+          4
+        );
+        await animateRotationTo(capturerMesh, rest, 4);
+      } else {
+        const rest = capturerMesh.position.clone();
+        await animateMeshTo(capturerMesh, rest.add(new BABYLON.Vector3(0, 0.35, 0)), 4);
+        await animateMeshTo(capturerMesh, rest, 4);
+      }
+    })();
+
+    await Promise.all([capturedPath, capturerPath]);
+  }
+
+  /** Graveyard meshes are scenery: no picking, no hover materials. */
+  private makeInert(mesh: AbstractMesh): void {
+    mesh.isPickable = false;
+    // A captured piece may still wear its hover highlight.
+    const defaultMaterial = mesh.metadata?.defaultMaterial as BABYLON.Material | undefined;
+    if (defaultMaterial) {
+      mesh.material = defaultMaterial;
+    }
+    mesh.actionManager?.dispose();
+    mesh.actionManager = null;
+    mesh.getChildMeshes().forEach((child) => (child.isPickable = false));
+  }
+
+  private clearGraveyard(): void {
+    (['white', 'black'] as ChessColor[]).forEach((owner) => {
+      (['pawn', 'officer'] as GraveRow[]).forEach((row) => {
+        this.graveyard[owner][row].forEach((piece) => this.disposePieceMesh(piece));
+        this.graveyard[owner][row] = [];
+      });
+    });
+  }
+
+  /** Captured piece types per owner tray, in slot order. */
+  public graveyardTypes(): Record<ChessColor, ChessPieceType[]> {
+    const types = (owner: ChessColor) =>
+      [...this.graveyard[owner].pawn, ...this.graveyard[owner].officer].map((piece) =>
+        piece.getType()
+      );
+    return { white: types('white'), black: types('black') };
+  }
+
+  /** Place static (no animation) graveyard pieces. `byOwner[c]` are pieces taken by `c`. */
+  public setGraveyard(byOwner: Record<ChessColor, ChessPieceType[]>): void {
+    this.clearGraveyard();
+    (['white', 'black'] as ChessColor[]).forEach((owner) => {
+      const victimIsWhite = owner === 'black';
+      byOwner[owner].forEach((type) => {
+        const row: GraveRow = type === 'pawn' ? 'pawn' : 'officer';
+        const index = this.graveyard[owner][row].length;
+        if (index >= (row === 'pawn' ? 8 : 7)) {
+          return;
+        }
+        const slot = traySlotPosition(owner, row, index);
+        const material = this.materials.get(`${type}_${victimIsWhite ? 'white' : 'black'}`);
+        const mesh = createPiece(type, victimIsWhite, 0, 0, this.scene, material);
+        mesh.name = `grave_${type}_${owner}_${row}_${index}`;
+        mesh.position.copyFrom(slot);
+        mesh.position.y = TRAY_SURFACE_Y;
+        mesh.scaling.scaleInPlace(TRAY_PIECE_SCALE);
+        this.makeInert(mesh);
+        const piece = new Piece(mesh, { x: -1, y: -1 }, victimIsWhite, type);
+        mesh.metadata = { type: 'graveyard', pieceType: type };
+        this.graveyard[owner][row].push(piece);
+      });
+    });
+  }
+
+  /** Infer captured material from what is left on the board (FEN loads and server resyncs). */
+  public static graveyardFromMaterial(
+    pieces: { type: ChessPieceType; color: ChessColor }[]
+  ): Record<ChessColor, ChessPieceType[]> {
+    const missing = (victim: ChessColor): ChessPieceType[] => {
+      const left = (type: ChessPieceType) =>
+        pieces.filter((p) => p.color === victim && p.type === type).length;
+      // Promoted pieces beyond the starting count were pawns once.
+      const promotedExtras = OFFICER_ORDER.reduce(
+        (sum, type) => sum + Math.max(0, left(type) - START_COUNTS[type]),
+        0
+      );
+      const result: ChessPieceType[] = [];
+      const pawnsGone = Math.max(0, START_COUNTS.pawn - left('pawn') - promotedExtras);
+      for (let i = 0; i < pawnsGone; i++) result.push('pawn');
+      OFFICER_ORDER.forEach((type) => {
+        for (let i = 0; i < Math.max(0, START_COUNTS[type] - left(type)); i++) result.push(type);
+      });
+      return result;
+    };
+    return { white: missing('black'), black: missing('white') };
   }
 
   private worldPositionOnSquare(mesh: AbstractMesh, to: Position): BABYLON.Vector3 {
@@ -461,8 +627,10 @@ export class Board {
   }
 
   public replaceAllPieces(
-    pieces: { type: ChessPieceType; color: 'white' | 'black'; position: Position }[]
+    pieces: { type: ChessPieceType; color: 'white' | 'black'; position: Position }[],
+    graveyard: Record<ChessColor, ChessPieceType[]> = Board.graveyardFromMaterial(pieces)
   ): void {
+    this.setGraveyard(graveyard);
     const existing: Piece[] = [];
     this.squares.forEach((square) => {
       const piece = square.getPiece();

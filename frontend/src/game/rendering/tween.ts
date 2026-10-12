@@ -98,3 +98,22 @@ export function animateScaleToZero(
 ): Promise<void> {
   return animateVector3(mesh, 'scaling', BABYLON.Vector3.Zero(), frames);
 }
+
+export function animateRotationTo(
+  mesh: BABYLON.TransformNode,
+  to: BABYLON.Vector3,
+  frames: number = MOVE_ANIMATION_FRAMES
+): Promise<void> {
+  return animateVector3(mesh, 'rotation', to, frames);
+}
+
+export function animateScaleTo(
+  mesh: BABYLON.TransformNode,
+  to: BABYLON.Vector3,
+  frames: number = MOVE_ANIMATION_FRAMES
+): Promise<void> {
+  return animateVector3(mesh, 'scaling', to, frames);
+}
+
+export const delayFrames = (frames: number): Promise<void> =>
+  new Promise((resolve) => window.setTimeout(resolve, (frames / ANIMATION_FPS) * 1000));

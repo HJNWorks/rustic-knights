@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-09: Phase 3 backend is aligned with the Vite client. Next: Phase 4 multiplayer (WebSocket, shakmaty, FEN on GameSession).
+Status as of 2026-10: Phase 4 multiplayer is in (WebSocket rooms, shakmaty, FEN on GameSession). Next: appearance and clocks.
 
 ## Current product
 
@@ -8,10 +8,10 @@ Status as of 2026-09: Phase 3 backend is aligned with the Vite client. Next: Pha
 |---------|-------------|
 | Frontend | React 19 + Vite + Babylon.js 6. Procedural pieces, dual ArcRotate cameras, HUD, pause overlay, promotion and game-over overlays, How to Play, Settings |
 | Rules | chessops adapter in `ChessGame.ts`. Castling, en passant, promotion, checkmate/stalemate |
-| Modes | Hot-seat vs self (camera tween). Vs bot: human White, Stockfish UCI, camera stays on White |
+| Modes | Hot-seat vs self (camera tween). Vs bot: human White, Stockfish UCI, camera stays on White. Online: create or join by id / invite link, server-validated |
 | Auth UI | Login, register, guest against Actix on 8080. Local start still works if the API is down |
-| Networking | `GameSocket.ts` unused. Frontend `API_URL` is `http://localhost:8080` |
-| Backend | Actix on default port 8080. `GET /health`. JWT required on `/game/*`. Mongo if `MONGODB_URI` is reachable, else in-memory. Passwords hashed with bcrypt on both backends |
+| Networking | `GameSocket.ts` speaks the [protocol](architecture/protocol.md) on `/ws/game/{id}`. Frontend `API_URL` is `http://localhost:8080` |
+| Backend | Actix on default port 8080. `GET /health`. JWT required on `/game/*`, `?token=` on `/ws/game/{id}`. In-memory rooms validate with shakmaty. Mongo if `MONGODB_URI` is reachable, else in-memory. Passwords hashed with bcrypt on both backends |
 | AI | Stockfish.js 19 lite-single in a Worker. Rust `tch` tree removed |
 
 Known remaining issues:
@@ -30,7 +30,7 @@ Known remaining issues:
 | Dual picking, pause wiring, mesh-name color | Done in Phase 0. Left-click pick vs orbit in Phase 1 |
 | `backend/src/ai` and Cargo `tch` | Removed in Phase 3 |
 | `scene.gltf` | Keep on disk. Do not load until an art pass |
-| `GameSocket.ts` | Rewrite in Phase 4 to match a shared protocol |
+| `GameSocket.ts` | Rewritten in Phase 4 against the shared protocol |
 
 Do not rewrite the Babylon scene. Do not rewrite the backend in Node.
 
@@ -54,13 +54,11 @@ Done. Actix default `PORT` is 8080, matching `frontend/src/config.ts`. `GET /hea
 
 ### Phase 4 - Multiplayer
 
-- Register `/ws/game/{id}`
-- Shared message schema (FEN, UCI, game id, result)
-- Server validates with `shakmaty`. Client is a view plus optimistic preview
+Done. `GET /ws/game/{id}?token=JWT` registered. Shared JSON schema (`state`, `move`, `error`; FEN, UCI, game id, result) in [architecture/protocol.md](architecture/protocol.md). Per-game rooms validate with `shakmaty` and persist `moves`, `fen`, `status`, `result` on `GameSession`. Opening a waiting game takes the Black seat; later sockets spectate. Menu: Play Online (create, join by id, `?game=` invite link, guest auto-login). Client plays its own move optimistically, animates opponent moves, and snaps to the server FEN on rejection or mismatch. Black's camera faces Black. No clocks, resign, draw offers, or reconnect backoff yet.
 
 ### Appearance and clocks (designed, not started)
 
-Not scheduled ahead of Phase 4. Docs only:
+Next after Phase 4. Docs only so far:
 
 - Scene themes, finite enclosure, graveyard trays: [visual/themes.md](visual/themes.md)
 - Three piece silhouettes: [rendering/piece-sets.md](rendering/piece-sets.md)

@@ -5,11 +5,11 @@
 - play modi
     - play vs self (camera flips)
     - play vs bot (Stockfish lite-single, Phase 2 done)
-    - play vs other user (Phase 4)
+    - play vs other user (Phase 4 done: create/join, invite link)
 
 - Backend
     - Actix 8080, health, JWT on `/game/*`, bcrypt both backends (Phase 3 done)
-    - WebSocket rooms + shakmaty (Phase 4)
+    - WebSocket rooms + shakmaty (Phase 4 done)
 
 - Presentation leftovers
     - menu background: CSS rust gradient (Phase 2)

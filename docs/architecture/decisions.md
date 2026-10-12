@@ -33,7 +33,7 @@ Locked for this restart. Change only with an explicit docs update.
 - Do not rewrite the API in Node
 - Do not train models inside `backend/`
 - Phase 3 done: port 8080, hashed passwords on both backends, JWT rejects invalid tokens, optional Mongo
-- Phase 4: `/ws/game/{id}`, shared JSON, FEN on `GameSession`
+- Phase 4 (done): `/ws/game/{id}`, shared JSON, FEN on `GameSession`
 
 **Not chosen:** Python as the game server. Keeping `tch` as a Cargo dependency.
 

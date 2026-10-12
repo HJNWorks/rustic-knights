@@ -23,4 +23,4 @@ Turn comes from `position.turn`. Opponent pieces are not selectable except as ca
 
 ## Target (later phases)
 
-Unchanged adapter. Phase 2 feeds FEN to Stockfish. Phase 4 validates UCI on the server with `shakmaty`.
+Unchanged adapter. Phase 2 feeds FEN to Stockfish. Online games validate UCI on the server with `shakmaty` (Phase 4).

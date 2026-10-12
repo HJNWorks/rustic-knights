@@ -42,4 +42,4 @@ The game-over overlay gains a short reason ("White flagged") beside the result s
 
 - State on the client next to `GameState`, not in Babylon meshes: `whiteMs`, `blackMs`, `incrementMs`.
 - The render loop or a short interval updates the active clock. Do not reuse the 1-second `timeElapsed` interval for rated precision; a 100 ms tick is enough for the tenths display.
-- Phase 4 multiplayer: the server is the clock authority later. This note is local hot-seat and versus bot only. Do not invent a socket field until the shared message schema exists.
+- Phase 4 multiplayer: the server is the clock authority later. This note is local hot-seat and versus bot only. The shared schema now exists ([protocol](../architecture/protocol.md)); clock fields would extend `state` and `move`.

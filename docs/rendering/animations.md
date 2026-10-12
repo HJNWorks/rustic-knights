@@ -17,7 +17,7 @@ CSS: Radix modal `overlayShow` / `contentShow`. Button hover `translateY(-2px)`.
 
 ## Later
 
-Stockfish (Phase 2) uses the same `commitMove` / `applyLegalMove` path. Phase 4 server rejects snap back without a reverse animation.
+Stockfish (Phase 2) uses the same `commitMove` / `applyLegalMove` path. Online opponent moves use the same path. Server rejections snap back without a reverse animation (`replaceAllPieces`).
 
 ## Capture and graveyard (not implemented)
 

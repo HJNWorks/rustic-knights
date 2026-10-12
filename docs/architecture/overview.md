@@ -38,28 +38,29 @@ The Rust crate is a separate HTTP process. The running game does not depend on i
 | Scene | `frontend/src/game/elements/GameScene.ts` |
 | Board / pieces / squares | `frontend/src/game/elements/{Board,Piece,Square}.ts` |
 | Rules | `frontend/src/game/rules/{ChessGame,Move}.ts` |
-| Types | `frontend/src/types/chess.ts`, `types.ts`, `user.ts` |
+| Types | `frontend/src/types/chess.ts`, `protocol.ts`, `user.ts` |
 | Meshes | `frontend/src/game/meshes/` |
-| Unused P2P | `frontend/src/game/p2p/{GameSocket,Player}.ts` |
+| Online transport | `frontend/src/game/p2p/GameSocket.ts`, `frontend/src/util/gameService.ts` |
 | Auth | `frontend/src/util/authService.ts`, `AuthContext.tsx` |
 | API base | `frontend/src/config.ts` (`http://localhost:8080`) |
 | Backend | `backend/src/main.rs` |
 
-Two different `GameState` types exist: HUD state in `GameScene.ts`, network state in `types.ts`. Do not merge them without renaming.
+HUD state is `GameState` in `GameScene.ts`. Network messages are `ServerMessage` / `ClientMessage` in `protocol.ts`.
 
 ## Backend (current)
 
-Actix `HttpServer` on `HOST`/`PORT` (default `127.0.0.1:8080`). CORS allows any origin. `JwtMiddleware` is registered. Invalid or missing Bearer tokens return 401 except on `/auth/login`, `/auth/register`, `/auth/guest`, `/health`, and CORS `OPTIONS`.
+Actix `HttpServer` on `HOST`/`PORT` (default `127.0.0.1:8080`). CORS allows any origin. `JwtMiddleware` is registered. Invalid or missing Bearer tokens return 401 except on `/auth/login`, `/auth/register`, `/auth/guest`, `/health`, `/ws/*` (token checked in the handler), and CORS `OPTIONS`.
 
 Registered routes:
 
 - `GET /health` (no auth)
 - `POST /auth/login`, `POST /auth/register`, `GET /auth/guest`
 - `POST /game/create`, `POST /game/{game_id}/join` (JWT required. Player id from `Claims.sub`)
+- `GET /ws/game/{game_id}?token=JWT` (WebSocket. See [protocol.md](protocol.md))
 
-If `MONGODB_URI` is set, `connect()` runs and a unique index is created on `username`. On missing URI or connection failure, the process logs and uses `create_in_memory_db()`. The same `DbConnection` is cloned into each worker. `create_user` hashes with `bcrypt::DEFAULT_COST` on both backends. WebSocket handler exists and is not registered. The `tch` AI crate tree is gone.
+If `MONGODB_URI` is set, `connect()` runs and a unique index is created on `username`. On missing URI or connection failure, the process logs and uses `create_in_memory_db()`. The same `DbConnection` is cloned into each worker. `create_user` hashes with `bcrypt::DEFAULT_COST` on both backends. The `tch` AI crate tree is gone.
 
-`GameSession` stores player ids, `moves: Vec<String>`, and `Waiting | InProgress | Completed`. No FEN.
+`GameSession` stores player ids, `moves: Vec<String>` (UCI), `fen`, `result`, and `Waiting | InProgress | Completed`.
 
 ## Target data flow
 
@@ -73,11 +74,11 @@ GameScene  <-->  ChessGame adapter  <-->  chessops position
     v                                      |
 Board / Piece                              Stockfish worker (Phase 2)
                                            |
-Phase 4: GameSocket <--> Actix WS <--> shakmaty + GameSession
+Online: GameSocket <--> Actix WS room <--> shakmaty + GameSession
 ```
 
 Local play (Phases 0-2) does not require the Rust process. Multiplayer (Phase 4) makes the server authoritative. The client still uses chessops for legal-move previews.
 
 ## Auth vs play
 
-Starting a game from the menu calls `guestLogin()` if unauthenticated, then mounts `GameView`. The token is unused by the scene. Matchmaking is not connected.
+Starting a local game calls `guestLogin()` if unauthenticated, then mounts `GameView`. Play Online waits for a token (guest if needed), passes it to the scene, and the scene opens the socket. No matchmaking queue: players share a game id or invite link.

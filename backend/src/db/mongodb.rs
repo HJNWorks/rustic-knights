@@ -197,6 +197,65 @@ impl DbConnection {
         }
     }
 
+    pub async fn find_game(&self, game_id: &str) -> Result<GameSession, mongodb::error::Error> {
+        if let Some(db) = &self.db {
+            let object_id = ObjectId::parse_str(game_id)
+                .map_err(|e| custom_err(format!("Invalid game ID: {}", e)))?;
+            let collection: Collection<GameSession> = db.collection("games");
+            match collection.find_one(doc! { "_id": object_id }, None).await? {
+                Some(game) => Ok(game),
+                None => Err(custom_err("Game not found")),
+            }
+        } else if let Some(in_memory) = &self.in_memory {
+            let storage = in_memory.lock().unwrap();
+            match storage.games.get(game_id) {
+                Some(game) => Ok(game.clone()),
+                None => Err(custom_err("Game not found")),
+            }
+        } else {
+            Err(custom_err("No database connection available"))
+        }
+    }
+
+    /// Persist the move list, derived FEN, status and result after the server accepted a move.
+    pub async fn record_move(
+        &self,
+        game_id: &str,
+        moves: Vec<String>,
+        fen: String,
+        status: GameStatus,
+        result: Option<String>,
+    ) -> Result<(), mongodb::error::Error> {
+        if let Some(db) = &self.db {
+            let object_id = ObjectId::parse_str(game_id)
+                .map_err(|e| custom_err(format!("Invalid game ID: {}", e)))?;
+            let collection: Collection<GameSession> = db.collection("games");
+            let status = mongodb::bson::to_bson(&status)
+                .map_err(|e| custom_err(format!("Failed to encode status: {}", e)))?;
+            collection
+                .update_one(
+                    doc! { "_id": object_id },
+                    doc! { "$set": { "moves": moves, "fen": fen, "status": status, "result": result } },
+                    None,
+                )
+                .await?;
+            Ok(())
+        } else if let Some(in_memory) = &self.in_memory {
+            let mut storage = in_memory.lock().unwrap();
+            let game = storage
+                .games
+                .get_mut(game_id)
+                .ok_or_else(|| custom_err("Game not found"))?;
+            game.moves = moves;
+            game.fen = fen;
+            game.status = status;
+            game.result = result;
+            Ok(())
+        } else {
+            Err(custom_err("No database connection available"))
+        }
+    }
+
     pub async fn join_game(&self, game_id: &str, player_id: String) -> Result<GameSession, mongodb::error::Error> {
         if let Some(db) = &self.db {
             // Convert string id to ObjectId

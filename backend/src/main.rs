@@ -10,6 +10,7 @@ mod handlers;
 use handlers::auth;
 use handlers::game;
 use handlers::middleware::JwtMiddleware;
+use handlers::websocket::{self, Rooms};
 
 async fn health() -> HttpResponse {
     HttpResponse::Ok().json(serde_json::json!({ "status": "ok" }))
@@ -42,7 +43,8 @@ async fn main() -> std::io::Result<()> {
     let host = env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
     let port = env::var("PORT").unwrap_or_else(|_| "8080".to_string());
     let server_url = format!("{}:{}", host, port);
-    let db_conn = open_database().await;
+    let db_conn = web::Data::new(open_database().await);
+    let rooms = web::Data::new(Rooms::default());
 
     info!("Starting server at: {}", server_url);
 
@@ -58,13 +60,15 @@ async fn main() -> std::io::Result<()> {
             .wrap(JwtMiddleware)
             .wrap(Logger::default())
             .wrap(cors)
-            .app_data(web::Data::new(db_conn.clone()))
+            .app_data(db_conn.clone())
+            .app_data(rooms.clone())
             .route("/health", web::get().to(health))
             .service(auth::login)
             .service(auth::register)
             .service(auth::guest_login)
             .service(game::create_game)
             .service(game::join_game)
+            .service(websocket::game_ws)
     })
     .bind(server_url)?
     .run()

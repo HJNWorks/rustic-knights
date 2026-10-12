@@ -1,7 +1,7 @@
 // src/models/user.rs
 use serde::{Deserialize, Serialize};
 use mongodb::bson::oid::ObjectId;
-use jsonwebtoken::{encode, EncodingKey, Header};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use chrono::{Utc, Duration};
 use std::env;
 use bcrypt::verify;
@@ -30,6 +30,16 @@ pub struct Claims {
 
 pub fn jwt_secret() -> String {
     env::var("JWT_SECRET").unwrap_or_else(|_| "change_me".to_string())
+}
+
+pub fn decode_token(token: &str) -> Option<Claims> {
+    decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(jwt_secret().as_bytes()),
+        &Validation::default(),
+    )
+    .ok()
+    .map(|data| data.claims)
 }
 
 impl User {

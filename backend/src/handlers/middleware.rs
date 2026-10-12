@@ -3,9 +3,8 @@ use actix_web::{
     http::Method,
     Error, HttpMessage,
 };
-use crate::models::user::{jwt_secret, Claims};
+use crate::models::user::decode_token;
 use futures::future::{ready, LocalBoxFuture, Ready};
-use jsonwebtoken::{decode, DecodingKey, Validation};
 use std::rc::Rc;
 
 pub struct JwtMiddleware;
@@ -38,6 +37,8 @@ fn is_public_path(path: &str) -> bool {
         || path == "/auth/login"
         || path == "/auth/register"
         || path == "/auth/guest"
+        // Browsers cannot set headers on a WebSocket upgrade; the handler checks `?token=`.
+        || path.starts_with("/ws/")
 }
 
 impl<S, B> Service<ServiceRequest> for JwtMiddlewareService<S>
@@ -73,19 +74,12 @@ where
                 return Err(actix_web::error::ErrorUnauthorized("Invalid token"));
             }
 
-            let token = &auth[7..];
-            let jwt_secret = jwt_secret();
-
-            match decode::<Claims>(
-                token,
-                &DecodingKey::from_secret(jwt_secret.as_bytes()),
-                &Validation::default(),
-            ) {
-                Ok(token_data) => {
-                    req.extensions_mut().insert(token_data.claims);
+            match decode_token(&auth[7..]) {
+                Some(claims) => {
+                    req.extensions_mut().insert(claims);
                     service.call(req).await
                 }
-                Err(_) => Err(actix_web::error::ErrorUnauthorized("Invalid token")),
+                None => Err(actix_web::error::ErrorUnauthorized("Invalid token")),
             }
         })
     }

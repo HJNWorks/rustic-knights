@@ -13,8 +13,8 @@ hotfix/*   -->  main  -->  develop
 
 | Branch | Role |
 |--------|------|
-| `main` | Production. Merge only from `develop` or `hotfix/*`. CI runs lint, typecheck, build, then semantic-release |
-| `develop` | Integration. All feature work lands here. CI runs lint, typecheck, build. No publish |
+| `main` | Production. Merge only from `develop` or `hotfix/*`. CI runs lint, typecheck, build, cargo-check, then semantic-release |
+| `develop` | Integration. All feature work lands here. CI runs lint, typecheck, build, cargo-check. No publish |
 | `feature/<short-name>` | From `develop`. Open a PR back to `develop` |
 | `hotfix/<short-name>` | From `main`. PR into `main`, then merge `main` into `develop` |
 
@@ -52,9 +52,8 @@ Workflow: `.github/workflows/ci.yml`
 
 - Triggers: push and pull request to `main` and `develop`
 - `lint-and-build`: Node 20, `npm ci`, lint, typecheck, build
+- `cargo-check`: stable Rust, `Swatinem/rust-cache`, `cargo check --manifest-path backend/Cargo.toml` (no libtorch)
 - `release`: only on push to `main`
-
-Rust `cargo check` is not in CI yet (`tch` still blocks a clean backend build).
 
 GitHub branch protection (require PRs on `main` and `develop`) is set in the repository settings UI, not in this repo.
 

@@ -32,7 +32,7 @@ Locked for this restart. Change only with an explicit docs update.
 
 - Do not rewrite the API in Node
 - Do not train models inside `backend/`
-- Phase 3: align port with the frontend, hash passwords on the in-memory path, reject bad JWTs, optional real Mongo
+- Phase 3 done: port 8080, hashed passwords on both backends, JWT rejects invalid tokens, optional Mongo
 - Phase 4: `/ws/game/{id}`, shared JSON, FEN on `GameSession`
 
 **Not chosen:** Python as the game server. Keeping `tch` as a Cargo dependency.
@@ -44,3 +44,15 @@ Procedural meshes, contour highlights, dual cameras, and the rust palette stay t
 ## D5. Local play does not wait on the backend
 
 Phases 0-2 ship with the engine and rules in the browser. Auth UI may remain, but a guest or unauthenticated local game must work if the Rust process is down.
+
+## D6. Appearance is local. Clocks come later. Three silhouettes.
+
+Specified, not built. Safe to implement from the docs without reopening D1–D5.
+
+**Choice:** Scene theme and piece set live in the browser only (`localStorage`). They are not fields on `User` or `GameSession`. Chess clocks are a separate later phase, after the appearance docs, and they are not part of Phase 4 multiplayer. Piece choice is three silhouettes (`rustic`, `wood-staunton`, `marble-club`), not one mesh with three materials.
+
+**Why:** The server does not need to know how the board is dressed. Clocks affect the result, so they stay out of a cosmetics pass. The current knight and pawn read poorly; a material swap would not fix the silhouette.
+
+**Consequence:** [visual/themes.md](../visual/themes.md), [visual/interface.md](../visual/interface.md), [rendering/piece-sets.md](../rendering/piece-sets.md), [rendering/animations.md](../rendering/animations.md), [mechanics/clocks.md](../mechanics/clocks.md). The unused GLTF stays unloaded.
+
+**Not chosen:** Recoloring the current primitives and calling that three sets. Storing the theme on the Rust API. Building clocks in the same change as the enclosure.

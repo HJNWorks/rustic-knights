@@ -32,3 +32,16 @@ Lock the tab for the pass. Unlock when finished.
 5. Game-over overlay still works (`?fen=` mate or fool's mate). Main Menu kills the worker (second vs-bot game still works).
 
 Coordinate mapping for the canvas lives in `frontend/src/game/rules/squares.ts`. If clicks miss squares, fix mapping and re-run this list.
+
+## Phase 3 checklist
+
+Two processes: Vite `--host` on 5173, Actix on 8080. DOM/canvas as above. `curl` for health and 401.
+
+1. **D5:** Actix stopped. Play vs Self still 32 pieces. Guest failure does not block start.
+2. **Health:** `curl http://127.0.0.1:8080/health` returns 200.
+3. **Auth (in-memory):** Register, Login, Guest from the menu. Token in localStorage. Second register with the same username is a conflict.
+4. **Passwords:** Register then login with the same password works (in-memory hashing).
+5. **JWT:** `POST /game/create` with no header and with `Bearer not-a-jwt` both 401. A valid token creates a game whose `white_player` is the claim `sub`.
+6. **CI locally:** `cargo check --manifest-path backend/Cargo.toml` without libtorch.
+
+Mongo live is optional. If mongod is running, one extra register/login is enough.

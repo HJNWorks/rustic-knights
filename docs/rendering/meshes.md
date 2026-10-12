@@ -38,6 +38,8 @@ Phase 0-2 stay procedural.
 
 ## Target
 
+Three silhouettes (rustic repair, wood Staunton, marble club) are specified in [piece-sets.md](piece-sets.md). Not implemented. Until that phase, the notes below still describe the one live set.
+
 - Keep merge-based pieces as the supported path
 - After a move, rename mesh or stop encoding position in the name. Metadata + `Piece.position` are enough
 - Optional: share materials (two piece materials, two square materials) instead of one material per square

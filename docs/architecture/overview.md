@@ -49,14 +49,15 @@ Two different `GameState` types exist: HUD state in `GameScene.ts`, network stat
 
 ## Backend (current)
 
-Actix `HttpServer` on `HOST`/`PORT` (default `127.0.0.1:3000`). CORS allows any origin.
+Actix `HttpServer` on `HOST`/`PORT` (default `127.0.0.1:8080`). CORS allows any origin. `JwtMiddleware` is registered. Invalid or missing Bearer tokens return 401 except on `/auth/login`, `/auth/register`, `/auth/guest`, `/health`, and CORS `OPTIONS`.
 
 Registered routes:
 
+- `GET /health` (no auth)
 - `POST /auth/login`, `POST /auth/register`, `GET /auth/guest`
-- `POST /game/create`, `POST /game/{game_id}/join`
+- `POST /game/create`, `POST /game/{game_id}/join` (JWT required. Player id from `Claims.sub`)
 
-Always `create_in_memory_db()`. `connect()` to Mongo exists and is unused. JWT middleware and WebSocket handler exist and are not registered. `mod ai` is not mounted from `main.rs`.
+If `MONGODB_URI` is set, `connect()` runs and a unique index is created on `username`. On missing URI or connection failure, the process logs and uses `create_in_memory_db()`. The same `DbConnection` is cloned into each worker. `create_user` hashes with `bcrypt::DEFAULT_COST` on both backends. WebSocket handler exists and is not registered. The `tch` AI crate tree is gone.
 
 `GameSession` stores player ids, `moves: Vec<String>`, and `Waiting | InProgress | Completed`. No FEN.
 

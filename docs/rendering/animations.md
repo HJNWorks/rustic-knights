@@ -19,4 +19,22 @@ CSS: Radix modal `overlayShow` / `contentShow`. Button hover `translateY(-2px)`.
 
 Stockfish (Phase 2) uses the same `commitMove` / `applyLegalMove` path. Phase 4 server rejects snap back without a reverse animation.
 
+## Capture and graveyard (not implemented)
+
+Quiet moves stay the ~200 ms lerp. A capture keeps the mesh and parks it on the capturer's tray ([themes.md](../visual/themes.md)). The whole beat stays under ~400 ms so a clock ([clocks.md](../mechanics/clocks.md)) is not stalled waiting on the animation. Picks stay ignored until it finishes, same as `GameScene.animating` today.
+
+1. Mover lerps to the square as now.
+2. The taken piece plays a short beat, then moves to the next open slot and settles at about `0.6` scale, standing upright.
+3. En passant uses the same beat on the pawn behind the mover, not on the destination square.
+
+Beat by the piece that captures:
+
+- Pawn takes: tip the taken piece toward the tray, then slide it into the slot.
+- Knight takes: a small rear on the knight (brief rotation), then the taken piece falls and is carried to the slot.
+- Rook or queen takes: a brief lift on the capturer (tower), then it settles on the square while the taken piece goes to the tray.
+- King takes: no flourish. Same path as a pawn take, without the extra lift. The king must stay readable.
+- Bishop takes: same as a pawn take.
+
+Slot order is in [themes.md](../visual/themes.md): pawns along the front row, officers along the back, capture order within the row. Promotion that replaces a mesh does not pass through the graveyard. The old promoted pawn mesh is the one that was already on the board; it is swapped in place as today.
+
 Out of scope: piece idle bob, cloth, particles on capture.

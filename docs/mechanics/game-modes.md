@@ -23,4 +23,6 @@ App screens: `menu | playing | paused`. `playing` and `paused` both keep `GameVi
 
 ## Target
 
-Menu entry for vs player (Phase 4). Chess clocks. Human as Black. Same chessops position object.
+Menu entry for vs player (Phase 4). Human as Black. Same chessops position object.
+
+Restricted-time games (presets, per-side clocks, increment, flag) are specified in [clocks.md](clocks.md). Not implemented. The HUD still shows one elapsed counter.

@@ -35,7 +35,7 @@ No post-process (bloom, SSAO, FXAA) is configured.
 
 ## Target
 
-Keep the dim blue-gray void and single hemispheric light as the default "rustic indoor table" look until a dedicated art pass.
+Keep the dim blue-gray void and single hemispheric light until the appearance phase. That phase replaces the infinite ground with a finite platform and enclosure. Presets, fog, label colors, and graveyard trays are specified in [themes.md](themes.md). Do not implement them in the current scene until that phase starts.
 
 Candidates (Phase 1+, optional):
 

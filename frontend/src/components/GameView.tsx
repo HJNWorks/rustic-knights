@@ -3,6 +3,7 @@ import * as BABYLON from '@babylonjs/core';
 import { createGameScene, GameScene, GameState } from '../game/elements/GameScene';
 import type { GameOptions, Position, PromotionRole } from '../types/chess';
 import { consumeFenParam } from '../util/fenQuery';
+import { gameInviteUrl } from '../util/gameService';
 
 interface GameViewProps {
   onPause: () => void;
@@ -111,6 +112,9 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
               Turn
             </span>
             {gameState.botThinking && <span className="bot-thinking">Bot thinking</span>}
+            {gameState.onlineStatus && (
+              <span className="online-status">{gameState.onlineStatus}</span>
+            )}
           </div>
           <div className="timer">Time: {formatTime(gameState.timeElapsed)}</div>
           <div className="score">
@@ -119,6 +123,17 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
           </div>
         </div>
         <div className="controls">
+          {gameOptions.mode === 'online' && gameOptions.gameId && (
+            <button
+              className="secondary-btn invite-button"
+              title={gameInviteUrl(gameOptions.gameId)}
+              onClick={() =>
+                void navigator.clipboard?.writeText(gameInviteUrl(gameOptions.gameId!))
+              }
+            >
+              Copy invite link
+            </button>
+          )}
           <div className="fps-counter">FPS: {Math.round(fps)}</div>
           <button className="pause-button" onClick={onPause}>
             Pause

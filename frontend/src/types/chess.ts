@@ -1,8 +1,10 @@
-export type PlayMode = 'hotseat' | 'bot';
+export type PlayMode = 'hotseat' | 'bot' | 'online';
 
 export interface GameOptions {
   mode: PlayMode;
   skillLevel?: number;
+  gameId?: string;
+  token?: string;
 }
 
 export type ChessPieceType = 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king';

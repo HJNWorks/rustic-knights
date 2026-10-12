@@ -29,7 +29,10 @@ export default [
         HTMLDivElement: "readonly",
         Worker: "readonly",
         URL: "readonly",
-        MessageEvent: "readonly"
+        MessageEvent: "readonly",
+        navigator: "readonly",
+        fetch: "readonly",
+        HTMLInputElement: "readonly"
       }
     },
     plugins: {

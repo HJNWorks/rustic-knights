@@ -266,6 +266,25 @@
     font-weight: bold;
   }
 
+  .online-status {
+    color: #e8d5b5;
+    font-style: italic;
+  }
+
+  .invite-button {
+    margin-right: 1rem;
+  }
+
+  .join-input {
+    padding: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.3);
+    color: inherit;
+    font-family: monospace;
+    font-size: 1rem;
+  }
+
   .timer {
     font-family: monospace;
     font-size: 1.2rem;

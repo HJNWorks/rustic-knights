@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useAuth } from '../util/AuthContext.tsx';
 import LoginForm from './LoginForm.tsx';
 import RegisterForm from './RegisterForm.tsx';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { GameOptions } from '../types/chess';
+import { getToken } from '../util/authService.ts';
+import { consumeGameParam, createOnlineGame } from '../util/gameService';
 
 interface MainMenuProps {
   onStartGame: (options: GameOptions) => void;
 }
 
 type AuthModalState = 'closed' | 'login' | 'register';
-type InfoModalState = 'closed' | 'howToPlay' | 'settings' | 'botSkill';
+type InfoModalState = 'closed' | 'howToPlay' | 'settings' | 'botSkill' | 'online';
 
 const BOT_SKILLS: { label: string; skillLevel: number }[] = [
   { label: 'Easy', skillLevel: 0 },
@@ -22,12 +24,45 @@ const BOT_SKILLS: { label: string; skillLevel: number }[] = [
 function MainMenu({ onStartGame }: MainMenuProps) {
   const { currentUser, logout, guestLogin, loading, isAuthenticated, isGuest } = useAuth();
   const [authModalState, setAuthModalState] = useState<AuthModalState>('closed');
-  const [infoModalState, setInfoModalState] = useState<InfoModalState>('closed');
+  const [invitedGameId] = useState<string | null>(() => consumeGameParam());
+  const [infoModalState, setInfoModalState] = useState<InfoModalState>(
+    invitedGameId ? 'online' : 'closed'
+  );
+  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [onlineBusy, setOnlineBusy] = useState(false);
+  const joinInputRef = useRef<HTMLInputElement>(null);
 
   const startGame = (options: GameOptions) => {
     onStartGame(options);
     if (!isAuthenticated) {
       void guestLogin();
+    }
+  };
+
+  // Online play needs a JWT. Fall back to a guest account so a shared link just works.
+  const ensureToken = async (): Promise<string> => {
+    if (!getToken()) {
+      await guestLogin();
+    }
+    const token = getToken();
+    if (!token) {
+      throw new Error('Could not sign in. Is the server running?');
+    }
+    return token;
+  };
+
+  const startOnline = async (gameId?: string) => {
+    setOnlineBusy(true);
+    setOnlineError(null);
+    try {
+      const token = await ensureToken();
+      const id = gameId ?? (await createOnlineGame(token));
+      setInfoModalState('closed');
+      onStartGame({ mode: 'online', gameId: id, token });
+    } catch (error) {
+      setOnlineError(error instanceof Error ? error.message : 'Could not start online game');
+    } finally {
+      setOnlineBusy(false);
     }
   };
 
@@ -102,6 +137,7 @@ function MainMenu({ onStartGame }: MainMenuProps) {
                 <li>A pawn that reaches the last rank opens a promotion chooser.</li>
                 <li>Play vs Self flips the camera after each ply.</li>
                 <li>Play vs Bot keeps the camera on White. The engine does not use the chooser.</li>
+                <li>Play Online seats you on your side. The server checks every move.</li>
               </ul>
               <Dialog.Close asChild>
                 <button className="secondary-btn">Close</button>
@@ -124,6 +160,47 @@ function MainMenu({ onStartGame }: MainMenuProps) {
               <Dialog.Close asChild>
                 <button className="secondary-btn">Close</button>
               </Dialog.Close>
+            </>
+          )}
+          {infoModalState === 'online' && (
+            <>
+              <Dialog.Title className="info-title">Play Online</Dialog.Title>
+              <p className="info-copy">
+                Create a game and send the invite link, or paste a game id. The creator plays White.
+                Guests are signed in automatically.
+              </p>
+              <div className="menu-buttons">
+                <button
+                  className="primary-btn"
+                  disabled={onlineBusy}
+                  onClick={() => void startOnline()}
+                >
+                  Create game
+                </button>
+                <input
+                  ref={joinInputRef}
+                  className="join-input"
+                  placeholder="Game id"
+                  defaultValue={invitedGameId ?? ''}
+                  aria-label="Game id"
+                />
+                <button
+                  className="secondary-btn"
+                  disabled={onlineBusy}
+                  onClick={() => {
+                    const id = joinInputRef.current?.value.trim();
+                    if (id) {
+                      void startOnline(id);
+                    }
+                  }}
+                >
+                  Join game
+                </button>
+                {onlineError && <p className="error-message">{onlineError}</p>}
+                <Dialog.Close asChild>
+                  <button className="secondary-btn">Cancel</button>
+                </Dialog.Close>
+              </div>
             </>
           )}
           {infoModalState === 'botSkill' && (
@@ -176,6 +253,13 @@ function MainMenu({ onStartGame }: MainMenuProps) {
           className="primary-btn"
         >
           Play vs Bot
+        </button>
+        <button
+          onClick={() => setInfoModalState('online')}
+          disabled={loading}
+          className="primary-btn"
+        >
+          Play Online
         </button>
         <button className="secondary-btn" onClick={() => setInfoModalState('settings')}>
           Settings

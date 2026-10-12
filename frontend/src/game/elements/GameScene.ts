@@ -7,6 +7,8 @@ import { Position, PromotionRole, GameOptions, MoveResult } from '../../types/ch
 import { BOARD_OFFSET, BOARD_SIZE } from '../../util/constants';
 import { animateNumber, CAMERA_ANIMATION_FRAMES, shortestAngleTo } from '../rendering/tween';
 import { StockfishEngine } from '../engine/StockfishEngine';
+import { GameSocket } from '../p2p/GameSocket';
+import type { ServerMessage, StateMessage } from '../../types/protocol';
 
 export interface GameState {
   currentTurn: 'white' | 'black';
@@ -15,6 +17,8 @@ export interface GameState {
   whiteScore: number;
   blackScore: number;
   botThinking: boolean;
+  /** HUD line for online games: seat, waiting, disconnects, rejections. */
+  onlineStatus?: string;
 }
 
 export type GameStateUpdateCallback = (gameState: GameState) => void;
@@ -41,9 +45,18 @@ export class GameScene {
   private animating = false;
   private pendingPromotion: { from: Position; to: Position } | null = null;
   private playMode: GameOptions['mode'] = 'hotseat';
+  private options: GameOptions | undefined;
   private skillLevel = 5;
   private stockfish: StockfishEngine | null = null;
   private disposed = false;
+  private socket: GameSocket | null = null;
+  private onlineColor: 'white' | 'black' | null = null;
+  private onlineSeated = false;
+  private onlineInProgress = false;
+  /** UCI sent optimistically and not yet echoed by the server. */
+  private pendingUci: string | null = null;
+  /** Serializes move presentation so server messages never interleave with a running tween. */
+  private presenting: Promise<void> = Promise.resolve();
   private whiteCameraDefaults = { alpha: 0, beta: 0, radius: 0 };
   private blackCameraDefaults = { alpha: 0, beta: 0, radius: 0 };
   private gameState: GameState = {
@@ -65,6 +78,7 @@ export class GameScene {
     this.canvas = canvas;
     this.playMode = options?.mode ?? 'hotseat';
     this.skillLevel = options?.skillLevel ?? 5;
+    this.options = options;
     this.scene = this.createScene();
     this.board = new Board(this.scene);
 
@@ -102,10 +116,15 @@ export class GameScene {
     if (this.playMode === 'bot') {
       void this.maybeRequestBotMove();
     }
+    if (this.playMode === 'online') {
+      this.connectOnline(this.options);
+    }
   }
 
   public dispose(): void {
     this.disposed = true;
+    this.socket?.close();
+    this.socket = null;
     this.stockfish?.dispose();
     this.stockfish = null;
     this.scene.onPointerDown = undefined;
@@ -229,6 +248,15 @@ export class GameScene {
 
   private async commitMove(from: Position, to: Position, promotion?: PromotionRole): Promise<void> {
     const result = this.chessGame.play(from, to, promotion);
+    if (this.playMode === 'online') {
+      const uci = result.valid ? this.chessGame.lastUci() : undefined;
+      if (uci && this.socket) {
+        this.pendingUci = uci;
+        this.socket.sendMove(uci);
+      }
+      await this.enqueue(() => this.presentMove(result));
+      return;
+    }
     await this.presentMove(result);
     if (this.playMode === 'bot') {
       void this.maybeRequestBotMove();
@@ -328,6 +356,118 @@ export class GameScene {
     }
   }
 
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    this.presenting = this.presenting.then(task).catch((error) => console.error(error));
+    return this.presenting;
+  }
+
+  private connectOnline(options?: GameOptions): void {
+    if (!options?.gameId || !options.token) {
+      this.updateGameState({ onlineStatus: 'Missing game id or login' });
+      return;
+    }
+    this.updateGameState({ onlineStatus: 'Connecting' });
+    this.socket = new GameSocket(options.gameId, options.token, {
+      onMessage: (message) => {
+        void this.enqueue(() => this.handleServerMessage(message));
+      },
+      onClose: () => {
+        if (!this.disposed) {
+          this.interactionLocked = true;
+          this.updateGameState({ onlineStatus: 'Disconnected from server' });
+        }
+      },
+    });
+  }
+
+  private canMoveOnline(): boolean {
+    return (
+      this.onlineInProgress &&
+      this.onlineColor === this.chessGame.getCurrentTurn() &&
+      this.pendingUci === null
+    );
+  }
+
+  private async handleServerMessage(message: ServerMessage): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
+    switch (message.type) {
+      case 'state':
+        await this.applyServerState(message);
+        break;
+      case 'move':
+        if (this.pendingUci === message.uci) {
+          this.pendingUci = null;
+        } else {
+          const result = this.chessGame.playUci(message.uci);
+          if (result.valid) {
+            await this.presentMove(result);
+          }
+        }
+        if (this.chessGame.fen() !== message.fen) {
+          this.resync(message.fen);
+        }
+        if (message.result) {
+          this.onlineInProgress = false;
+          this.finishOnline(message.result);
+        }
+        break;
+      case 'error':
+        this.pendingUci = null;
+        this.resync(message.fen);
+        this.updateGameState({ onlineStatus: `Move rejected: ${message.message}` });
+        break;
+    }
+  }
+
+  private async applyServerState(state: StateMessage): Promise<void> {
+    this.onlineColor = state.color;
+    this.onlineInProgress = state.status === 'InProgress';
+    if (this.chessGame.fen() !== state.fen) {
+      this.resync(state.fen);
+    }
+    if (!this.onlineSeated) {
+      this.onlineSeated = true;
+      if (state.color === 'black') {
+        await this.flipCamera();
+      }
+    }
+
+    const seat = state.color ? `You play ${state.color}` : 'Spectating';
+    const opponentConnected =
+      state.color === 'black' ? state.white_connected : state.black_connected;
+    let detail = '';
+    if (state.status === 'Waiting') {
+      detail = 'Waiting for an opponent';
+    } else if (state.status === 'InProgress' && state.color && !opponentConnected) {
+      detail = 'Opponent disconnected';
+    }
+    this.updateGameState({ onlineStatus: detail ? `${seat}. ${detail}` : seat });
+
+    if (state.result) {
+      this.finishOnline(state.result);
+    }
+  }
+
+  private finishOnline(result: string): void {
+    this.interactionLocked = true;
+    this.onGameOver?.(result);
+  }
+
+  /** Snap to the server position without animation. */
+  private resync(fen: string): void {
+    this.chessGame.loadFen(fen);
+    this.board.replaceAllPieces(this.chessGame.placedPieces());
+    this.cancelSelection();
+    const turn = this.chessGame.getCurrentTurn();
+    if (this.chessGame.isCheck()) {
+      this.board.highlightKingInCheck(turn);
+    }
+    setCurrentTurn(turn);
+    this.updateGameState({ currentTurn: turn, turnCount: this.chessGame.fullmoveNumber() });
+  }
+
   private getPieceValue(pieceType: string): number {
     switch (pieceType.toLowerCase()) {
       case 'pawn':
@@ -387,6 +527,9 @@ export class GameScene {
         return;
       }
       if (this.playMode === 'bot' && this.chessGame.getCurrentTurn() !== 'white') {
+        return;
+      }
+      if (this.playMode === 'online' && !this.canMoveOnline()) {
         return;
       }
       const boardPos = this.pickBoardPosition();

@@ -153,6 +153,14 @@ export class ChessGame {
     return this.play(squareToPosition(parsed.from), squareToPosition(parsed.to), promotion);
   }
 
+  public lastUci(): string | undefined {
+    return this.uciMoves[this.uciMoves.length - 1];
+  }
+
+  public fullmoveNumber(): number {
+    return this.position.fullmoves;
+  }
+
   public getGameNotation(): string {
     return this.uciMoves.join(' ');
   }

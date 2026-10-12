@@ -82,6 +82,10 @@ export class ChessGame {
     return '1/2-1/2';
   }
 
+  public hasInsufficientMaterial(color: ChessColor): boolean {
+    return this.position.hasInsufficientMaterial(color);
+  }
+
   public isEnded(): boolean {
     return this.position.isEnd();
   }

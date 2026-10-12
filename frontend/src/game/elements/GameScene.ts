@@ -9,7 +9,14 @@ import { animateNumber, CAMERA_ANIMATION_FRAMES, shortestAngleTo } from '../rend
 import { StockfishEngine } from '../engine/StockfishEngine';
 import { GameSocket } from '../p2p/GameSocket';
 import type { ServerMessage, StateMessage } from '../../types/protocol';
-import { getPrefs, subscribePrefs, THEMES, type AppearancePrefs } from '../appearance';
+import {
+  getPrefs,
+  resolveClock,
+  subscribePrefs,
+  THEMES,
+  type AppearancePrefs,
+} from '../appearance';
+import { ChessClock, flagResult } from '../rules/ChessClock';
 import { applySceneAtmosphere } from './Environment';
 
 export interface GameState {
@@ -21,6 +28,8 @@ export interface GameState {
   botThinking: boolean;
   /** HUD line for online games: seat, waiting, disconnects, rejections. */
   onlineStatus?: string;
+  /** Present only for timed local games. */
+  clock?: { whiteMs: number; blackMs: number; active: 'white' | 'black' | null };
 }
 
 export type GameStateUpdateCallback = (gameState: GameState) => void;
@@ -28,7 +37,7 @@ export type GameStateUpdateCallback = (gameState: GameState) => void;
 export interface GameSceneHooks {
   onGameStateUpdate?: GameStateUpdateCallback;
   onPromotionNeeded?: (from: Position, to: Position) => void;
-  onGameOver?: (result: string) => void;
+  onGameOver?: (result: string, reason?: string) => void;
 }
 
 export class GameScene {
@@ -40,7 +49,10 @@ export class GameScene {
   private selectedPiece: BABYLON.AbstractMesh | null = null;
   private onGameStateUpdate: GameStateUpdateCallback | null = null;
   private onPromotionNeeded: ((from: Position, to: Position) => void) | null = null;
-  private onGameOver: ((result: string) => void) | null = null;
+  private onGameOver: ((result: string, reason?: string) => void) | null = null;
+  private clock: ChessClock | null = null;
+  private clockTimer: number | null = null;
+  private flagHandled = false;
   private fpsElement: HTMLDivElement | null = null;
   private paused = false;
   private interactionLocked = false;
@@ -120,6 +132,7 @@ export class GameScene {
         this.onGameOver(outcome);
       }
     }
+    this.startClock();
     if (this.playMode === 'bot') {
       void this.maybeRequestBotMove();
     }
@@ -128,8 +141,74 @@ export class GameScene {
     }
   }
 
+  /** Local timed games only; the server is not a clock authority yet. Preset is read at start. */
+  private startClock(): void {
+    const config = resolveClock(this.prefs);
+    if (!config || this.playMode === 'online' || this.chessGame.isEnded()) {
+      return;
+    }
+    this.clock = new ChessClock(config.baseMs, config.incrementMs);
+    this.clock.start(this.chessGame.getCurrentTurn());
+    if (this.paused) {
+      this.clock.pause();
+    }
+    this.publishClock();
+    this.clockTimer = window.setInterval(() => this.publishClock(), 100);
+  }
+
+  private publishClock(): void {
+    if (!this.clock) {
+      return;
+    }
+    const snapshot = this.clock.snapshot();
+    this.updateGameState({
+      clock: { whiteMs: snapshot.whiteMs, blackMs: snapshot.blackMs, active: snapshot.active },
+    });
+    if (snapshot.flagged) {
+      this.handleFlag(snapshot.flagged);
+    }
+  }
+
+  private handleFlag(flagged: 'white' | 'black'): void {
+    if (this.flagHandled) {
+      return;
+    }
+    this.flagHandled = true;
+    this.stopClockTimer();
+    this.clock?.stop();
+    this.cancelSelection();
+    this.interactionLocked = true;
+    const opponent = flagged === 'white' ? 'black' : 'white';
+    const { result, reason } = flagResult(
+      flagged,
+      this.chessGame.hasInsufficientMaterial(opponent)
+    );
+    this.onGameOver?.(result, reason);
+  }
+
+  private stopClockTimer(): void {
+    if (this.clockTimer !== null) {
+      window.clearInterval(this.clockTimer);
+      this.clockTimer = null;
+    }
+  }
+
+  /** False once the side to move has flagged: that side may not commit a ply any more. */
+  private clockAllowsMove(): boolean {
+    if (!this.clock) {
+      return true;
+    }
+    const snapshot = this.clock.snapshot();
+    if (snapshot.flagged) {
+      this.handleFlag(snapshot.flagged);
+      return false;
+    }
+    return true;
+  }
+
   public dispose(): void {
     this.disposed = true;
+    this.stopClockTimer();
     this.unsubscribePrefs?.();
     this.unsubscribePrefs = null;
     this.socket?.close();
@@ -143,6 +222,9 @@ export class GameScene {
     this.paused = paused;
     if (paused) {
       this.cancelSelection();
+      this.clock?.pause();
+    } else {
+      this.clock?.resume();
     }
   }
 
@@ -272,6 +354,9 @@ export class GameScene {
   }
 
   private async commitMove(from: Position, to: Position, promotion?: PromotionRole): Promise<void> {
+    if (!this.clockAllowsMove()) {
+      return;
+    }
     const result = this.chessGame.play(from, to, promotion);
     if (this.playMode === 'online') {
       const uci = result.valid ? this.chessGame.lastUci() : undefined;
@@ -296,6 +381,17 @@ export class GameScene {
 
     const from = result.from;
     const to = result.to;
+    // The ply is committed on chessops already; charge it to the mover's clock now so the
+    // animation never eats into the next side's time.
+    if (this.clock) {
+      const mover = this.chessGame.getCurrentTurn() === 'white' ? 'black' : 'white';
+      this.clock.press(mover);
+      if (result.outcome) {
+        this.clock.stop();
+        this.stopClockTimer();
+      }
+      this.publishClock();
+    }
     this.animating = true;
     this.selectedPiece = null;
     this.board.clearAllHighlights();
@@ -368,6 +464,9 @@ export class GameScene {
       }
       const uci = await this.stockfish.go(this.chessGame.fen());
       if (this.disposed) {
+        return;
+      }
+      if (!this.clockAllowsMove()) {
         return;
       }
       const result = this.chessGame.playUci(uci);

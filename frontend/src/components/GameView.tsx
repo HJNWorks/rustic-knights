@@ -6,6 +6,7 @@ import { consumeFenParam } from '../util/fenQuery';
 import { gameInviteUrl } from '../util/gameService';
 import { usePrefs } from '../util/usePrefs';
 import { fpsForcedByQuery } from '../game/appearance';
+import { formatClock } from '../game/rules/ChessClock';
 
 interface GameViewProps {
   onPause: () => void;
@@ -30,7 +31,7 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
     botThinking: false,
   });
   const [promotion, setPromotion] = useState<{ from: Position; to: Position } | null>(null);
-  const [gameOver, setGameOver] = useState<string | null>(null);
+  const [gameOver, setGameOver] = useState<{ result: string; reason?: string } | null>(null);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -47,7 +48,7 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
             timeElapsed: prevState.timeElapsed,
           })),
         onPromotionNeeded: (from, to) => setPromotion({ from, to }),
-        onGameOver: (result) => setGameOver(result),
+        onGameOver: (result, reason) => setGameOver({ result, reason }),
       },
       fen,
       gameOptions
@@ -114,9 +115,29 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
             {gameState.currentTurn === 'white' ? 'White' : 'Black'} to move
           </span>
           <span className="chip chip-secondary">Move {gameState.turnCount}</span>
-          <span className="chip clock-chip" title="Elapsed time">
-            Elapsed {formatTime(gameState.timeElapsed)}
-          </span>
+          {gameState.clock ? (
+            (['white', 'black'] as const).map((side) => {
+              const ms = side === 'white' ? gameState.clock!.whiteMs : gameState.clock!.blackMs;
+              const active = gameState.clock!.active === side;
+              const classes = [
+                'chip',
+                'clock-chip',
+                'side-clock',
+                side,
+                active ? 'active' : '',
+                active && ms < 10000 ? 'low' : '',
+              ].join(' ');
+              return (
+                <span key={side} className={classes} title={`${side} clock`}>
+                  {side === 'white' ? 'White' : 'Black'} {formatClock(ms)}
+                </span>
+              );
+            })
+          ) : (
+            <span className="chip clock-chip" title="Elapsed time">
+              Elapsed {formatTime(gameState.timeElapsed)}
+            </span>
+          )}
           <span className="chip chip-secondary">
             White {gameState.whiteScore} · Black {gameState.blackScore}
           </span>
@@ -172,8 +193,9 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
           <div className="game-overlay">
             <h2>Game over</h2>
             <p>
-              {outcomeLabel(gameOver)} ({gameOver})
+              {outcomeLabel(gameOver.result)} ({gameOver.result})
             </p>
+            {gameOver.reason && <p className="game-over-reason">{gameOver.reason}</p>}
             <button className="primary-btn" onClick={onMainMenu}>
               Main Menu
             </button>

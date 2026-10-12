@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  CLOCK_PRESETS,
   PIECE_SETS,
   rgbCss,
   setPrefs,
   THEMES,
+  type ClockPresetId,
   type PieceSetId,
   type ThemeId,
 } from '../game/appearance';
@@ -60,9 +62,54 @@ function AppearanceSettings() {
         })}
       </fieldset>
 
-      <fieldset className="settings-section" disabled>
+      <fieldset className="settings-section">
         <legend>Clock</legend>
-        <p className="info-copy">Timed games are not active yet. Every game is untimed.</p>
+        <p className="settings-note">
+          Used when the next local game starts. Online games are untimed.
+        </p>
+        {(['untimed', '1+0', '3+2', '10+0', 'custom'] as ClockPresetId[]).map((id) => (
+          <label key={id} className={`settings-option ${prefs.clock === id ? 'active' : ''}`}>
+            <input
+              type="radio"
+              name="clock"
+              checked={prefs.clock === id}
+              onChange={() => setPrefs({ clock: id })}
+            />
+            {id === 'custom' ? 'Custom' : CLOCK_PRESETS[id].label}
+          </label>
+        ))}
+        {prefs.clock === 'custom' && (
+          <div className="settings-row">
+            <label>
+              Base (s){' '}
+              <input
+                type="number"
+                min={10}
+                max={10800}
+                value={prefs.customBaseSec}
+                onChange={(event) =>
+                  setPrefs({
+                    customBaseSec: Math.min(10800, Math.max(10, Number(event.target.value) || 10)),
+                  })
+                }
+              />
+            </label>
+            <label>
+              Increment (s){' '}
+              <input
+                type="number"
+                min={0}
+                max={60}
+                value={prefs.customIncSec}
+                onChange={(event) =>
+                  setPrefs({
+                    customIncSec: Math.min(60, Math.max(0, Number(event.target.value) || 0)),
+                  })
+                }
+              />
+            </label>
+          </div>
+        )}
       </fieldset>
 
       <label className="settings-option">

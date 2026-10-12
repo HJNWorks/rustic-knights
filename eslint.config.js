@@ -32,7 +32,8 @@ export default [
         MessageEvent: "readonly",
         navigator: "readonly",
         fetch: "readonly",
-        HTMLInputElement: "readonly"
+        HTMLInputElement: "readonly",
+        performance: "readonly"
       }
     },
     plugins: {

@@ -288,6 +288,32 @@
     justify-content: center;
   }
 
+  .side-clock.active {
+    background-color: var(--primary-color);
+    color: #fff;
+    font-weight: bold;
+  }
+
+  .side-clock.low {
+    animation: clockPulse 0.8s ease-in-out infinite;
+  }
+
+  @keyframes clockPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 80, 60, 0.0); }
+    50% { box-shadow: 0 0 0 4px rgba(255, 80, 60, 0.6); }
+  }
+
+  .settings-note {
+    margin: 0 0 0.25rem;
+    font-size: 0.85rem;
+    color: #bdb6ad;
+  }
+
+  .game-over-reason {
+    margin-top: 0;
+    color: #e8d5b5;
+  }
+
   .bot-thinking {
     color: #ffb347;
     font-weight: bold;

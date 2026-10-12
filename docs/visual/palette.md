@@ -54,4 +54,4 @@ Materials are `StandardMaterial.diffuseColor`. No PBR metals/roughness.
 
 Freeze this palette for the current phases. Optional later: slightly lift `DARK_SQUARE` to `(0.08, 0.07, 0.06)` so contour lines read on black. Optional: move last-move blue into `COLORS.LAST_MOVE`.
 
-The appearance phase (not started) may add one accent and one square pair per scene theme. That does not replace this table for Phase 0–4 code. See [themes.md](themes.md) and [interface.md](interface.md).
+The appearance phase (Phase 5) adds one accent and one square pair per scene theme in `game/appearance.ts`. The `rustic-table` theme keeps the values above. Highlight colors stay shared. See [themes.md](themes.md) and [interface.md](interface.md).

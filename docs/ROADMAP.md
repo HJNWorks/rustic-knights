@@ -1,12 +1,12 @@
 # Roadmap
 
-Status as of 2026-10: Phase 4 multiplayer is in (WebSocket rooms, shakmaty, FEN on GameSession). Next: appearance and clocks.
+Status as of 2026-10: all planned phases are in, through Phase 4 multiplayer and the appearance and clocks phase. Remaining work is listed under "Out of scope until later".
 
 ## Current product
 
 | Surface | What exists |
 |---------|-------------|
-| Frontend | React 19 + Vite + Babylon.js 6. Procedural pieces, dual ArcRotate cameras, HUD, pause overlay, promotion and game-over overlays, How to Play, Settings |
+| Frontend | React 19 + Vite + Babylon.js 6. Three procedural piece sets, three scene themes with graveyard trays, dual ArcRotate cameras, chip HUD with optional clocks, pause overlay, promotion and game-over overlays, How to Play, Settings |
 | Rules | chessops adapter in `ChessGame.ts`. Castling, en passant, promotion, checkmate/stalemate |
 | Modes | Hot-seat vs self (camera tween). Vs bot: human White, Stockfish UCI, camera stays on White. Online: create or join by id / invite link, server-validated |
 | Auth UI | Login, register, guest against Actix on 8080. Local start still works if the API is down |
@@ -56,15 +56,15 @@ Done. Actix default `PORT` is 8080, matching `frontend/src/config.ts`. `GET /hea
 
 Done. `GET /ws/game/{id}?token=JWT` registered. Shared JSON schema (`state`, `move`, `error`; FEN, UCI, game id, result) in [architecture/protocol.md](architecture/protocol.md). Per-game rooms validate with `shakmaty` and persist `moves`, `fen`, `status`, `result` on `GameSession`. Opening a waiting game takes the Black seat; later sockets spectate. Menu: Play Online (create, join by id, `?game=` invite link, guest auto-login). Client plays its own move optimistically, animates opponent moves, and snaps to the server FEN on rejection or mismatch. Black's camera faces Black. No clocks, resign, draw offers, or reconnect backoff yet.
 
-### Appearance and clocks (designed, not started)
+### Phase 5 - Appearance and clocks
 
-Next after Phase 4. Docs only so far:
+Done. Client-only, persisted in `localStorage` (`rustic-knights-appearance`), switchable live from Settings or Pause:
 
-- Scene themes, finite enclosure, graveyard trays: [visual/themes.md](visual/themes.md)
-- Three piece silhouettes: [rendering/piece-sets.md](rendering/piece-sets.md)
-- Settings and HUD chips: [visual/interface.md](visual/interface.md)
-- Capture motion into the graveyard: [rendering/animations.md](rendering/animations.md)
-- Restricted-time games: [mechanics/clocks.md](mechanics/clocks.md)
+- Scene themes `rustic-table`, `wood-hall`, `marble-court`: bounded platform, rail / walls / balustrade, linear fog, per-theme squares, labels and accent ([visual/themes.md](visual/themes.md)). a1 is now a dark square
+- Graveyard trays: captures park on the capturer's tray at 0.6 scale with a per-capturer beat under ~350 ms ([rendering/animations.md](rendering/animations.md))
+- Piece sets `rustic` (knight, pawn and yaw fixes), `wood-staunton`, `marble-club` ([rendering/piece-sets.md](rendering/piece-sets.md))
+- Chip HUD, FPS behind a toggle or `?fps=1` ([visual/interface.md](visual/interface.md))
+- Restricted-time local games: untimed, 1+0, 3+2, 10+0, custom ([mechanics/clocks.md](mechanics/clocks.md)). Online games stay untimed
 
 ## Out of scope until later
 
@@ -73,3 +73,4 @@ Next after Phase 4. Docs only so far:
 - Dual rule engines (custom TypeScript plus chessops)
 - Loading the unused GLTF as the default look
 - Human as Black vs bot, mobile layout
+- Server-side clocks, resign and draw offers for online games

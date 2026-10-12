@@ -1,6 +1,6 @@
 # Scene themes
 
-Not implemented. The running scene is still the Phase 1 void described in [environment.md](environment.md). This note is the target for a later appearance phase.
+Implemented (Phase 5). Theme data: `frontend/src/game/appearance.ts` (`THEMES`). Geometry, trays and fog: `frontend/src/game/elements/Environment.ts`. `Board.applyTheme` recolors squares and labels and rebuilds the environment without touching pieces. Platform is 13×17 so the trays fit inside the enclosure. Fog is linear 24–38 from the camera. The square pair now follows the chess convention: a1 is dark.
 
 A theme is a client-only preset. It does not touch rules, FEN, or the server. No HDRI, no skybox photo, no downloaded textures.
 

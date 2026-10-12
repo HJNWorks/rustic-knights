@@ -19,7 +19,9 @@ CSS: Radix modal `overlayShow` / `contentShow`. Button hover `translateY(-2px)`.
 
 Stockfish (Phase 2) uses the same `commitMove` / `applyLegalMove` path. Online opponent moves use the same path. Server rejections snap back without a reverse animation (`replaceAllPieces`).
 
-## Capture and graveyard (not implemented)
+## Capture and graveyard
+
+Implemented in `Board.captureBeat` (Phase 5). The mover's lerp, the victim's tip-and-slide and the capturer's beat run in parallel, ~330 ms in all. FEN loads, server resyncs and piece-set switches rebuild the trays without animation (`Board.setGraveyard`, `Board.graveyardFromMaterial`).
 
 Quiet moves stay the ~200 ms lerp. A capture keeps the mesh and parks it on the capturer's tray ([themes.md](../visual/themes.md)). The whole beat stays under ~400 ms so a clock ([clocks.md](../mechanics/clocks.md)) is not stalled waiting on the animation. Picks stay ignored until it finishes, same as `GameScene.animating` today.
 

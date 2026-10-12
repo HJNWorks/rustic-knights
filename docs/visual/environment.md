@@ -2,6 +2,8 @@
 
 Source: `GameScene.createScene()` and `Board.createVisualBoard()`.
 
+Superseded by scene themes in Phase 5 ([themes.md](themes.md)): clear color, fog, light intensity and ground color, platform and enclosure now come from the active theme. The sections below describe the original Phase 1 scene, which `rustic-table` approximates.
+
 ## Current
 
 ### Sky / clear color

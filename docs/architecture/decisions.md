@@ -47,7 +47,7 @@ Phases 0-2 ship with the engine and rules in the browser. Auth UI may remain, bu
 
 ## D6. Appearance is local. Clocks come later. Three silhouettes.
 
-Specified, not built. Safe to implement from the docs without reopening D1–D5.
+Built in Phase 5 as specified.
 
 **Choice:** Scene theme and piece set live in the browser only (`localStorage`). They are not fields on `User` or `GameSession`. Chess clocks are a separate later phase, after the appearance docs, and they are not part of Phase 4 multiplayer. Piece choice is three silhouettes (`rustic`, `wood-staunton`, `marble-club`), not one mesh with three materials.
 

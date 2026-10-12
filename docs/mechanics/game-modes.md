@@ -25,4 +25,4 @@ App screens: `menu | playing | paused`. `playing` and `paused` both keep `GameVi
 
 Human as Black vs bot. Matchmaking queue, resign and draw offers for online play.
 
-Restricted-time games (presets, per-side clocks, increment, flag) are specified in [clocks.md](clocks.md). Not implemented. The HUD still shows one elapsed counter.
+Restricted-time local games are in [clocks.md](clocks.md). Online games are untimed until the server owns the clock.

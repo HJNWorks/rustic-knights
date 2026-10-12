@@ -1,6 +1,6 @@
 # Piece sets
 
-Not implemented. The live pieces are the single procedural set in `frontend/src/game/meshes/`. This note specifies three silhouettes. They are not three materials on one mesh.
+Implemented (Phase 5). Rustic builders are in `frontend/src/game/meshes/{pawn,knight,…}.ts`; Wood Staunton and Marble Club share the lathe family in `meshes/staunton.ts` with two proportion styles (`wood`, `club`). Materials, including the code-drawn marble veins, are in `meshes/materials.ts`, one material per color per set. `createPiece(…, pieceSet)` dispatches; `Board.setPieceSet` swaps live. The bishop slit is a slanted ridge plate, not a boolean cut.
 
 `frontend/public/assets/chess_pieces/scene.gltf` stays on disk and stays unloaded. See [meshes.md](meshes.md) and [licensing.md](../git/licensing.md).
 

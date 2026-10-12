@@ -1,6 +1,8 @@
 # Menu and in-game bar
 
-Not implemented. Settings in `MainMenu.tsx` is a static list of controls. The in-game strip is `.game-ui` in `App.css`: a full-width black bar with turn, one elapsed timer, material scores, FPS, and Pause. This note is the target. Scene colors are in [themes.md](themes.md). Clocks are in [clocks.md](../mechanics/clocks.md).
+Implemented (Phase 5). `components/AppearanceSettings.tsx` is shared by the Settings dialog and the Pause overlay. Preferences live in `game/appearance.ts` (`getPrefs` / `setPrefs` / `subscribePrefs`, React hook `util/usePrefs.ts`). The accent is pushed into `--primary-color` / `--primary-hover`. Scene colors are in [themes.md](themes.md). Clocks are in [clocks.md](../mechanics/clocks.md).
+
+The stored blob also carries `clock`, `customBaseSec`, `customIncSec` and `showFps`.
 
 ## Settings
 
@@ -8,7 +10,7 @@ The Settings dialog gains three sections. Nothing is sent to the Actix API.
 
 1. **Scene** — `rustic-table`, `wood-hall`, `marble-court`. Each row is a name plus a small swatch of that theme's light square, dark square, and accent.
 2. **Pieces** — `rustic`, `wood-staunton`, `marble-club`. Swatch is a light and dark chip in that set's materials, not a live Babylon preview in the first pass.
-3. **Clock** — present but disabled until [clocks.md](../mechanics/clocks.md) is built. Copy states that timed games are not active. No dummy countdown.
+3. **Clock** — preset radio list plus custom base and increment in seconds. Applies to the next local game.
 
 Choices persist in `localStorage` under `rustic-knights-appearance` as JSON: `{ "theme": "rustic-table", "pieceSet": "rustic" }`. Missing or unknown ids fall back to those defaults. Bot skill stays on Play vs Bot, not in this blob.
 

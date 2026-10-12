@@ -1,6 +1,6 @@
 # Restricted-time games
 
-Not implemented. The HUD timer in `GameView` is one `timeElapsed` counter that ticks every second while the view is mounted, including while paused. This note is the target. The chip that will show it is reserved in [interface.md](../visual/interface.md).
+Implemented (Phase 5) for local hot-seat and versus bot. Logic: `frontend/src/game/rules/ChessClock.ts` (pure, injectable time source). `GameScene` reads the preset when the game starts, ticks every 100 ms into `GameState.clock`, charges a ply when it is committed (before the animation), and blocks a flagged side from committing. Untimed games keep the elapsed chip.
 
 Timed play adds pressure for fast turns. It does not change chessops rules except for the result when a flag falls.
 

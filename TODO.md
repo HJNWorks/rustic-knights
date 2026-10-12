@@ -15,7 +15,7 @@
     - menu background: CSS rust gradient (Phase 2)
     - explicit camera.fov 0.8 (Phase 2)
 
-- Appearance and clocks (designed, not started; see `docs/`)
+- Appearance and clocks (Phase 5 done; see `docs/`)
     - scene themes, enclosure, graveyard: `docs/visual/themes.md`
     - three piece silhouettes: `docs/rendering/piece-sets.md`
     - settings and HUD: `docs/visual/interface.md`

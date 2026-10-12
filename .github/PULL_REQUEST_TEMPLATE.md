@@ -19,6 +19,7 @@
 
 ## Test notes
 
-- [ ] Local play still starts from the main menu
+- [ ] Local play still starts from the main menu with Actix down
 - [ ] `npm run typecheck` passes
 - [ ] `npm run lint` passes
+- [ ] `cargo check --manifest-path backend/Cargo.toml` passes

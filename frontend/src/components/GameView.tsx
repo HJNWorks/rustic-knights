@@ -4,6 +4,8 @@ import { createGameScene, GameScene, GameState } from '../game/elements/GameScen
 import type { GameOptions, Position, PromotionRole } from '../types/chess';
 import { consumeFenParam } from '../util/fenQuery';
 import { gameInviteUrl } from '../util/gameService';
+import { usePrefs } from '../util/usePrefs';
+import { fpsForcedByQuery } from '../game/appearance';
 
 interface GameViewProps {
   onPause: () => void;
@@ -16,6 +18,9 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameSceneRef = useRef<GameScene | null>(null);
   const [fps, setFps] = useState<number>(0);
+  const prefs = usePrefs();
+  const [fpsForced] = useState(fpsForcedByQuery);
+  const showFps = prefs.showFps || fpsForced;
   const [gameState, setGameState] = useState<GameState>({
     currentTurn: 'white',
     turnCount: 1,
@@ -104,25 +109,26 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
   return (
     <div className="game-view">
       <div className="game-ui">
-        <div className="game-info">
-          <div className="turn-info">
-            <span>Turn: {gameState.turnCount}</span>
-            <span className={`current-player ${gameState.currentTurn}`}>
-              {gameState.currentTurn.charAt(0).toUpperCase() + gameState.currentTurn.slice(1)}'s
-              Turn
-            </span>
-            {gameState.botThinking && <span className="bot-thinking">Bot thinking</span>}
-            {gameState.onlineStatus && (
-              <span className="online-status">{gameState.onlineStatus}</span>
-            )}
-          </div>
-          <div className="timer">Time: {formatTime(gameState.timeElapsed)}</div>
-          <div className="score">
-            <span className="white-score">White: {gameState.whiteScore}</span>
-            <span className="black-score">Black: {gameState.blackScore}</span>
-          </div>
+        <div className="hud-chips">
+          <span className={`chip turn-chip ${gameState.currentTurn}`}>
+            {gameState.currentTurn === 'white' ? 'White' : 'Black'} to move
+          </span>
+          <span className="chip chip-secondary">Move {gameState.turnCount}</span>
+          <span className="chip clock-chip" title="Elapsed time">
+            Elapsed {formatTime(gameState.timeElapsed)}
+          </span>
+          <span className="chip chip-secondary">
+            White {gameState.whiteScore} · Black {gameState.blackScore}
+          </span>
+          {gameState.botThinking && <span className="chip bot-thinking">Bot thinking</span>}
+          {gameState.onlineStatus && (
+            <span className="chip online-status">{gameState.onlineStatus}</span>
+          )}
         </div>
         <div className="controls">
+          {showFps && (
+            <span className="chip chip-secondary fps-counter">FPS {Math.round(fps)}</span>
+          )}
           {gameOptions.mode === 'online' && gameOptions.gameId && (
             <button
               className="secondary-btn invite-button"
@@ -134,7 +140,6 @@ function GameView({ onPause, onMainMenu, paused = false, gameOptions }: GameView
               Copy invite link
             </button>
           )}
-          <div className="fps-counter">FPS: {Math.round(fps)}</div>
           <button className="pause-button" onClick={onPause}>
             Pause
           </button>

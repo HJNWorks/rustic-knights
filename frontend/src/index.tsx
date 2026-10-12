@@ -2,6 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './theme.css';
 import App from './App.tsx';
+import { applyAccent, getPrefs } from './game/appearance';
+
+applyAccent(getPrefs());
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 

@@ -6,6 +6,14 @@ import { Piece, createPiece } from './Piece';
 import { Position, ChessPieceType, SquareHighlightState, PlayedMoveFlags } from '../../types/chess';
 import { BOARD_SIZE, SQUARE_SIZE, BOARD_OFFSET, COLORS } from '../../util/constants';
 import { animateMeshTo, animateScaleToZero } from '../rendering/tween';
+import { THEMES, type SceneTheme } from '../appearance';
+import { buildEnvironment, disposeEnvironment } from './Environment';
+
+interface LabelTile {
+  text: string;
+  material: BABYLON.StandardMaterial;
+  texture: BABYLON.DynamicTexture;
+}
 
 export class Board {
   private squares: Map<string, Square> = new Map();
@@ -13,6 +21,9 @@ export class Board {
   private piecesByType: Map<ChessPieceType, Map<string, Piece>> = new Map();
   private materials: Map<string, BABYLON.StandardMaterial> = new Map();
   private highlightedSquares: Square[] = [];
+  private theme: SceneTheme = THEMES['rustic-table'];
+  private environment: BABYLON.Mesh[] = [];
+  private labelTiles: LabelTile[] = [];
 
   // TODO: export to types?
   private savedState: {
@@ -26,9 +37,12 @@ export class Board {
     moveHistory: any[];
   } | null = null;
 
-  constructor(scene: Scene, squares?: Map<string, Square>) {
+  constructor(scene: Scene, squares?: Map<string, Square>, theme?: SceneTheme) {
     this.scene = scene;
     this.squares = squares || new Map();
+    if (theme) {
+      this.theme = theme;
+    }
 
     if (this.squares.size === 0) {
       this.createVisualBoard();
@@ -39,17 +53,6 @@ export class Board {
   }
 
   private createVisualBoard(): void {
-    // Create ground
-    const ground = BABYLON.MeshBuilder.CreateGround(
-      'ground',
-      { width: BOARD_SIZE + 4, height: BOARD_SIZE + 4 },
-      this.scene
-    );
-    const groundMaterial = new BABYLON.StandardMaterial('groundMat', this.scene);
-    groundMaterial.diffuseColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-    ground.material = groundMaterial;
-    ground.position.y = -0.1;
-
     // Create board squares
     for (let x = 0; x < BOARD_SIZE; x++) {
       for (let z = 0; z < BOARD_SIZE; z++) {
@@ -69,7 +72,7 @@ export class Board {
           `square_material_${x}_${z}`,
           this.scene
         );
-        defaultMaterial.diffuseColor = (x + z) % 2 === 0 ? COLORS.LIGHT_SQUARE : COLORS.DARK_SQUARE;
+        defaultMaterial.diffuseColor = this.squareColor(x, z);
         square.material = defaultMaterial;
         square.actionManager = new BABYLON.ActionManager(this.scene);
         square.actionManager.registerAction(
@@ -90,9 +93,43 @@ export class Board {
         );
       }
     }
-    // Rest
     this.createBoardLabels();
-    this.createExtendedGrid();
+    this.environment = buildEnvironment(this.scene, this.theme);
+  }
+
+  private squareColor(x: number, z: number): BABYLON.Color3 {
+    // a1 (0,0) is dark: (x + z) even is the dark square.
+    const [r, g, b] = (x + z) % 2 === 0 ? this.theme.darkSquare : this.theme.lightSquare;
+    return new BABYLON.Color3(r, g, b);
+  }
+
+  /** Recolor squares and labels and rebuild platform, enclosure and trays. Pieces are untouched. */
+  public applyTheme(theme: SceneTheme): void {
+    this.theme = theme;
+    this.squares.forEach((square, key) => {
+      const [x, z] = key.split(',').map(Number);
+      const mat = square.getMesh().material as BABYLON.StandardMaterial | null;
+      if (mat) {
+        mat.diffuseColor = this.squareColor(x, z);
+      }
+    });
+    this.labelTiles.forEach((tile) => this.paintLabel(tile));
+    disposeEnvironment(this.environment);
+    this.environment = buildEnvironment(this.scene, theme);
+  }
+
+  private paintLabel(tile: LabelTile): void {
+    const ctx = tile.texture.getContext() as CanvasRenderingContext2D;
+    const [r, g, b] = this.theme.labelTile;
+    ctx.fillStyle = `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.font = 'bold 128px Arial';
+    ctx.fillStyle = this.theme.labelGlyph;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tile.text, 128, 128);
+    tile.texture.update();
+    tile.material.diffuseColor = new BABYLON.Color3(1, 1, 1);
   }
 
   private createBoardLabels(): void {
@@ -107,24 +144,18 @@ export class Board {
       tile.position.y = 0;
 
       const material = new BABYLON.StandardMaterial(`label_material_${x}_${z}`, this.scene);
-      material.diffuseColor = new BABYLON.Color3(183 / 255, 65 / 255, 14 / 255); // Brown color
       tile.material = material;
+      tile.isPickable = false;
 
       const texture = new BABYLON.DynamicTexture(
         `label_texture_${x}_${z}`,
         { width: 256, height: 256 },
         this.scene
       );
-
-      const textContext = texture.getContext() as CanvasRenderingContext2D;
-      textContext.font = 'bold 128px Arial';
-      textContext.fillStyle = 'white';
-      textContext.textAlign = 'center';
-      textContext.textBaseline = 'middle';
-      textContext.fillText(text, 128, 128);
-      texture.update();
-
       material.diffuseTexture = texture;
+      const labelTile = { text, material, texture };
+      this.labelTiles.push(labelTile);
+      this.paintLabel(labelTile);
 
       if (!isFile) {
         tile.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -534,51 +565,6 @@ export class Board {
       const blackMaterial = new BABYLON.StandardMaterial(`${type}_black_material`, this.scene);
       blackMaterial.diffuseColor = COLORS.BLACK;
       this.materials.set(`${type}_black`, blackMaterial);
-    }
-  }
-
-  public createExtendedGrid(): void {
-    const ground = BABYLON.MeshBuilder.CreateGround(
-      'extended_ground',
-      { width: 1000, height: 1000 },
-      this.scene
-    );
-    const groundMaterial = new BABYLON.StandardMaterial('extendedGroundMat', this.scene);
-    groundMaterial.diffuseColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-    ground.material = groundMaterial;
-    ground.position.y = -0.1;
-
-    // Calculate the extent based on the chess board size
-    const boardStart = -1; // First label tile position
-    const boardEnd = 8; // Last label tile position
-    const extendedSize = 5; // How far we want to extend from the board edges
-
-    // Create extended grid
-    for (let x = boardStart - extendedSize; x < boardEnd + extendedSize; x++) {
-      for (let z = boardStart - extendedSize; z < boardEnd + extendedSize; z++) {
-        const isCornerTile = (x === -1 || x === 8) && (z === -1 || z === 8);
-        const isInBoardArea = x >= boardStart && x <= boardEnd && z >= boardStart && z <= boardEnd;
-
-        if (isInBoardArea && !isCornerTile) {
-          continue;
-        }
-
-        const square = BABYLON.MeshBuilder.CreateBox(
-          `extended_square_${x}_${z}`,
-          { width: SQUARE_SIZE, height: 0.1, depth: SQUARE_SIZE },
-          this.scene
-        );
-
-        square.position.x = x - BOARD_OFFSET + SQUARE_SIZE / 2;
-        square.position.z = z - BOARD_OFFSET + SQUARE_SIZE / 2;
-
-        const material = new BABYLON.StandardMaterial(
-          `extended_square_material_${x}_${z}`,
-          this.scene
-        );
-        material.diffuseColor = (x + z) % 2 === 0 ? COLORS.EXTENDED_LIGHT : COLORS.EXTENDED_DARK;
-        square.material = material;
-      }
     }
   }
 

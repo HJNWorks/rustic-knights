@@ -9,6 +9,8 @@ import { animateNumber, CAMERA_ANIMATION_FRAMES, shortestAngleTo } from '../rend
 import { StockfishEngine } from '../engine/StockfishEngine';
 import { GameSocket } from '../p2p/GameSocket';
 import type { ServerMessage, StateMessage } from '../../types/protocol';
+import { getPrefs, subscribePrefs, THEMES, type AppearancePrefs } from '../appearance';
+import { applySceneAtmosphere } from './Environment';
 
 export interface GameState {
   currentTurn: 'white' | 'black';
@@ -49,6 +51,9 @@ export class GameScene {
   private skillLevel = 5;
   private stockfish: StockfishEngine | null = null;
   private disposed = false;
+  private light!: BABYLON.HemisphericLight;
+  private prefs: AppearancePrefs = getPrefs();
+  private unsubscribePrefs: (() => void) | null = null;
   private socket: GameSocket | null = null;
   private onlineColor: 'white' | 'black' | null = null;
   private onlineSeated = false;
@@ -80,7 +85,9 @@ export class GameScene {
     this.skillLevel = options?.skillLevel ?? 5;
     this.options = options;
     this.scene = this.createScene();
-    this.board = new Board(this.scene);
+    this.board = new Board(this.scene, undefined, THEMES[this.prefs.theme]);
+    applySceneAtmosphere(this.scene, this.light, THEMES[this.prefs.theme]);
+    this.unsubscribePrefs = subscribePrefs((prefs) => this.applyPrefs(prefs));
 
     if (!this.scene.metadata) {
       this.scene.metadata = {};
@@ -123,6 +130,8 @@ export class GameScene {
 
   public dispose(): void {
     this.disposed = true;
+    this.unsubscribePrefs?.();
+    this.unsubscribePrefs = null;
     this.socket?.close();
     this.socket = null;
     this.stockfish?.dispose();
@@ -177,10 +186,19 @@ export class GameScene {
   private createScene(): BABYLON.Scene {
     const scene = new BABYLON.Scene(this.engine);
     this.setupCamera(scene);
-    const light = new BABYLON.HemisphericLight('light', new BABYLON.Vector3(0, 10, 0), scene);
-    light.intensity = 0.7;
-    scene.clearColor = new BABYLON.Color4(0.2, 0.2, 0.3, 1);
+    this.light = new BABYLON.HemisphericLight('light', new BABYLON.Vector3(0, 10, 0), scene);
     return scene;
+  }
+
+  /** Live appearance switch from Settings or Pause. Never touches the chess position. */
+  private applyPrefs(prefs: AppearancePrefs): void {
+    const previous = this.prefs;
+    this.prefs = prefs;
+    if (prefs.theme !== previous.theme) {
+      const theme = THEMES[prefs.theme];
+      this.board.applyTheme(theme);
+      applySceneAtmosphere(this.scene, this.light, theme);
+    }
   }
 
   private handlePieceSelection(mesh: BABYLON.AbstractMesh): void {

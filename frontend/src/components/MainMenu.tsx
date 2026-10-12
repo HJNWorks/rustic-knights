@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useAuth } from '../util/AuthContext.tsx';
 import LoginForm from './LoginForm.tsx';
 import RegisterForm from './RegisterForm.tsx';
+import AppearanceSettings from './AppearanceSettings.tsx';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { GameOptions } from '../types/chess';
 import { getToken } from '../util/authService.ts';
@@ -148,9 +149,11 @@ function MainMenu({ onStartGame }: MainMenuProps) {
             <>
               <Dialog.Title className="info-title">Settings</Dialog.Title>
               <p className="info-copy">
-                Session controls only. Nothing is stored. Bot strength is chosen on Play vs Bot, not
-                here.
+                Stored in this browser only. Changes apply immediately, including in a running game.
+                Bot strength is chosen on Play vs Bot.
               </p>
+              <AppearanceSettings />
+              <h3 className="settings-subtitle">Controls</h3>
               <ul className="info-list">
                 <li>Left click: select and move</li>
                 <li>Right or middle drag: orbit</li>

@@ -18,12 +18,12 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
       setLocalError('Username is required');
       return;
     }
-    
+
     if (!password) {
       setLocalError('Password is required');
       return;
     }
-    
+
     try {
       await login({ username, password });
       onClose(); // Close the form after successful login
@@ -35,13 +35,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
   return (
     <div className="auth-form login-form">
       <h2>Login</h2>
-      
-      {(error || localError) && (
-        <div className="error-message">
-          {error || localError}
-        </div>
-      )}
-      
+
+      {(error || localError) && <div className="error-message">{error || localError}</div>}
+
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="username">Username</label>
@@ -53,7 +49,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-group">
           <label htmlFor="password">Password</label>
           <input
@@ -64,7 +60,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-actions">
           <button type="button" onClick={onClose} disabled={loading}>
             Cancel
@@ -74,7 +70,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
           </button>
         </div>
       </form>
-      
+
       <div className="form-footer">
         <p>
           Don't have an account?{' '}
@@ -87,4 +83,4 @@ const LoginForm: React.FC<LoginFormProps> = ({ onClose, onShowRegister }) => {
   );
 };
 
-export default LoginForm; 
+export default LoginForm;

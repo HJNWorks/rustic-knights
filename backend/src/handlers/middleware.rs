@@ -1,14 +1,12 @@
-// src/handlers/middleware.rs
 use actix_web::{
     dev::{Service, ServiceRequest, ServiceResponse, Transform, forward_ready},
+    http::Method,
     Error, HttpMessage,
 };
-use crate::models::user::Claims;
+use crate::models::user::{jwt_secret, Claims};
 use futures::future::{ready, LocalBoxFuture, Ready};
 use jsonwebtoken::{decode, DecodingKey, Validation};
-use std::env;
 use std::rc::Rc;
-use std::task::{Context, Poll};
 
 pub struct JwtMiddleware;
 
@@ -35,6 +33,13 @@ pub struct JwtMiddlewareService<S> {
     service: Rc<S>,
 }
 
+fn is_public_path(path: &str) -> bool {
+    path == "/health"
+        || path == "/auth/login"
+        || path == "/auth/register"
+        || path == "/auth/guest"
+}
+
 impl<S, B> Service<ServiceRequest> for JwtMiddlewareService<S>
 where
     S: Service<ServiceRequest, Response = ServiceResponse<B>, Error = Error> + 'static,
@@ -51,9 +56,7 @@ where
         let service = Rc::clone(&self.service);
 
         Box::pin(async move {
-            // Skip authentication for login, register, and guest endpoints
-            let path = req.path();
-            if path.contains("/auth/login") || path.contains("/auth/register") || path.contains("/auth/guest") {
+            if req.method() == Method::OPTIONS || is_public_path(req.path()) {
                 return service.call(req).await;
             }
 
@@ -62,32 +65,28 @@ where
                 .get("Authorization")
                 .and_then(|header| header.to_str().ok());
 
-            if let Some(auth) = auth_header {
-                if auth.starts_with("Bearer ") {
-                    let token = &auth[7..]; // Remove "Bearer " prefix
-                    let jwt_secret = env::var("JWT_SECRET").unwrap_or_else(|_| "your_jwt_secret_key".to_string());
-                    
-                    match decode::<Claims>(
-                        token,
-                        &DecodingKey::from_secret(jwt_secret.as_bytes()),
-                        &Validation::default(),
-                    ) {
-                        Ok(token_data) => {
-                            // Store user data in request extensions
-                            req.extensions_mut().insert(token_data.claims);
-                            return service.call(req).await;
-                        }
-                        Err(_) => {
-                            return service.call(req).await;
-                            // If you want to reject invalid tokens:
-                            // return Err(actix_web::error::ErrorUnauthorized("Invalid token"));
-                        }
-                    }
-                }
+            let Some(auth) = auth_header else {
+                return Err(actix_web::error::ErrorUnauthorized("Missing authorization"));
+            };
+
+            if !auth.starts_with("Bearer ") {
+                return Err(actix_web::error::ErrorUnauthorized("Invalid token"));
             }
 
-            // Continue without authentication (will be handled at the handler level)
-            service.call(req).await
+            let token = &auth[7..];
+            let jwt_secret = jwt_secret();
+
+            match decode::<Claims>(
+                token,
+                &DecodingKey::from_secret(jwt_secret.as_bytes()),
+                &Validation::default(),
+            ) {
+                Ok(token_data) => {
+                    req.extensions_mut().insert(token_data.claims);
+                    service.call(req).await
+                }
+                Err(_) => Err(actix_web::error::ErrorUnauthorized("Invalid token")),
+            }
         })
     }
-} 
+}

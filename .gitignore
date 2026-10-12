@@ -18,3 +18,4 @@ assets/editor
 .env.local
 backend/.env
 frontend/public/stockfish/
+frontend/dist/

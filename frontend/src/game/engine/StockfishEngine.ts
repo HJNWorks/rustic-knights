@@ -1,4 +1,6 @@
-const ENGINE_URL = '/stockfish/stockfish-19-lite-single.js';
+/// <reference types="vite/client" />
+
+const ENGINE_URL = import.meta.env.BASE_URL + 'stockfish/stockfish-19-lite-single.js';
 const READY_TIMEOUT_MS = 20000;
 const MOVE_TIMEOUT_MS = 15000;
 

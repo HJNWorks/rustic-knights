@@ -4,6 +4,7 @@ import { BOARD_OFFSET, COLORS, SQUARE_SIZE } from '../../util/constants';
 import { ChessPieceType, Position } from '../../types/chess';
 import { Board } from './Board';
 import { createCustomMesh } from '../meshes';
+import type { PieceSetId } from '../appearance';
 
 export let selectedPiece: BABYLON.Mesh | null = null;
 
@@ -83,7 +84,8 @@ export const createPiece = (
   x: number,
   z: number,
   scene: BABYLON.Scene,
-  material?: BABYLON.StandardMaterial
+  material?: BABYLON.StandardMaterial,
+  pieceSet: PieceSetId = 'rustic'
 ): BABYLON.Mesh => {
   let mesh: BABYLON.Mesh;
   const color = isWhite ? COLORS.WHITE : COLORS.BLACK;
@@ -96,7 +98,13 @@ export const createPiece = (
   }
 
   // Try to create custom mesh first
-  const customMesh = createCustomMesh(type, scene, isWhite ? 'white' : 'black', { x, y: z });
+  const customMesh = createCustomMesh(
+    type,
+    scene,
+    isWhite ? 'white' : 'black',
+    { x, y: z },
+    pieceSet
+  );
   if (customMesh) {
     mesh = customMesh;
   } else {
@@ -171,6 +179,10 @@ export const createPiece = (
   mesh.position.y = 0.3; // Place on top of square (square height is 0.3)
   mesh.position.x = x - BOARD_OFFSET + SQUARE_SIZE / 2;
   mesh.position.z = z - BOARD_OFFSET + SQUARE_SIZE / 2;
+  // Knight snouts are modeled toward +Z (toward Black). Black knights turn to face White.
+  if (type === 'knight' && !isWhite) {
+    mesh.rotation.y = Math.PI;
+  }
 
   // Setup highlight materials
   const friendlyHighlightMaterial = new BABYLON.StandardMaterial(

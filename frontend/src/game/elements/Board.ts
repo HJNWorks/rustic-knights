@@ -18,7 +18,8 @@ import {
   delayFrames,
   MOVE_ANIMATION_FRAMES,
 } from '../rendering/tween';
-import { THEMES, type SceneTheme } from '../appearance';
+import { THEMES, type PieceSetId, type SceneTheme } from '../appearance';
+import { createSetMaterial } from '../meshes/materials';
 import {
   buildEnvironment,
   disposeEnvironment,
@@ -53,6 +54,7 @@ export class Board {
   private theme: SceneTheme = THEMES['rustic-table'];
   private environment: BABYLON.Mesh[] = [];
   private labelTiles: LabelTile[] = [];
+  private pieceSet: PieceSetId = 'rustic';
   /** Captured pieces, keyed by the capturer whose tray they stand on. */
   private graveyard: Record<ChessColor, Record<GraveRow, Piece[]>> = {
     white: { pawn: [], officer: [] },
@@ -71,9 +73,15 @@ export class Board {
     moveHistory: any[];
   } | null = null;
 
-  constructor(scene: Scene, squares?: Map<string, Square>, theme?: SceneTheme) {
+  constructor(
+    scene: Scene,
+    squares?: Map<string, Square>,
+    theme?: SceneTheme,
+    pieceSet: PieceSetId = 'rustic'
+  ) {
     this.scene = scene;
     this.squares = squares || new Map();
+    this.pieceSet = pieceSet;
     if (theme) {
       this.theme = theme;
     }
@@ -519,7 +527,7 @@ export class Board {
         }
         const slot = traySlotPosition(owner, row, index);
         const material = this.materials.get(`${type}_${victimIsWhite ? 'white' : 'black'}`);
-        const mesh = createPiece(type, victimIsWhite, 0, 0, this.scene, material);
+        const mesh = createPiece(type, victimIsWhite, 0, 0, this.scene, material, this.pieceSet);
         mesh.name = `grave_${type}_${owner}_${row}_${index}`;
         mesh.position.copyFrom(slot);
         mesh.position.y = TRAY_SURFACE_Y;
@@ -617,7 +625,15 @@ export class Board {
     this.removePiece(existing);
     const materialKey = `${type}_${isWhite ? 'white' : 'black'}`;
     const material = this.materials.get(materialKey);
-    const mesh = createPiece(type, isWhite, position.x, position.y, this.scene, material);
+    const mesh = createPiece(
+      type,
+      isWhite,
+      position.x,
+      position.y,
+      this.scene,
+      material,
+      this.pieceSet
+    );
     const piece = new Piece(mesh, position, isWhite, type);
     square.setPiece(piece);
     if (!this.piecesByType.has(type)) {
@@ -649,7 +665,8 @@ export class Board {
         spec.position.x,
         spec.position.y,
         this.scene,
-        material
+        material,
+        this.pieceSet
       );
       const piece = new Piece(mesh, spec.position, isWhite, spec.type);
       const square = this.getSquare(spec.position);
@@ -703,7 +720,7 @@ export class Board {
       const colorStr = isWhite ? 'white' : 'black';
       const materialKey = `${type}_${colorStr}`;
       const material = this.materials.get(materialKey);
-      const mesh = createPiece(type, isWhite, x, y, this.scene, material);
+      const mesh = createPiece(type, isWhite, x, y, this.scene, material, this.pieceSet);
       const position = { x, y };
       const square = this.getSquare(position);
 
@@ -724,16 +741,29 @@ export class Board {
 
   private createPieceMaterials(): void {
     const pieceTypes: ChessPieceType[] = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king'];
-
+    const white = createSetMaterial(this.scene, this.pieceSet, 'white');
+    const black = createSetMaterial(this.scene, this.pieceSet, 'black');
     for (const type of pieceTypes) {
-      const whiteMaterial = new BABYLON.StandardMaterial(`${type}_white_material`, this.scene);
-      whiteMaterial.diffuseColor = COLORS.WHITE;
-      this.materials.set(`${type}_white`, whiteMaterial);
-
-      const blackMaterial = new BABYLON.StandardMaterial(`${type}_black_material`, this.scene);
-      blackMaterial.diffuseColor = COLORS.BLACK;
-      this.materials.set(`${type}_black`, blackMaterial);
+      this.materials.set(`${type}_white`, white);
+      this.materials.set(`${type}_black`, black);
     }
+  }
+
+  /**
+   * Switch silhouettes and materials. Board pieces and the graveyard are rebuilt from the
+   * current position; the move list is not replayed.
+   */
+  public setPieceSet(
+    pieceSet: PieceSetId,
+    pieces: { type: ChessPieceType; color: ChessColor; position: Position }[]
+  ): void {
+    const graveyard = this.graveyardTypes();
+    const oldMaterials = new Set(this.materials.values());
+    this.pieceSet = pieceSet;
+    this.materials.clear();
+    this.createPieceMaterials();
+    this.replaceAllPieces(pieces, graveyard);
+    oldMaterials.forEach((mat) => mat.dispose(false, true));
   }
 
   public saveGameState(currentTurn: 'white' | 'black', moveHistory: any[] = []): void {

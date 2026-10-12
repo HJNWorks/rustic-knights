@@ -1,5 +1,12 @@
 import React from 'react';
-import { rgbCss, setPrefs, THEMES, type ThemeId } from '../game/appearance';
+import {
+  PIECE_SETS,
+  rgbCss,
+  setPrefs,
+  THEMES,
+  type PieceSetId,
+  type ThemeId,
+} from '../game/appearance';
 import { usePrefs } from '../util/usePrefs';
 
 /** Scene, piece and clock preferences. Shared by the Settings dialog and the Pause overlay. */
@@ -26,6 +33,28 @@ function AppearanceSettings() {
                 <span style={{ background: theme.accent }} />
               </span>
               {theme.label}
+            </label>
+          );
+        })}
+      </fieldset>
+
+      <fieldset className="settings-section">
+        <legend>Pieces</legend>
+        {(Object.keys(PIECE_SETS) as PieceSetId[]).map((id) => {
+          const set = PIECE_SETS[id];
+          return (
+            <label key={id} className={`settings-option ${prefs.pieceSet === id ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name="pieceSet"
+                checked={prefs.pieceSet === id}
+                onChange={() => setPrefs({ pieceSet: id })}
+              />
+              <span className="swatch">
+                <span style={{ background: set.light }} />
+                <span style={{ background: set.dark }} />
+              </span>
+              {set.label}
             </label>
           );
         })}

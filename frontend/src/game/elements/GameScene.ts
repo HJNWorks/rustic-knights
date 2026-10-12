@@ -85,7 +85,7 @@ export class GameScene {
     this.skillLevel = options?.skillLevel ?? 5;
     this.options = options;
     this.scene = this.createScene();
-    this.board = new Board(this.scene, undefined, THEMES[this.prefs.theme]);
+    this.board = new Board(this.scene, undefined, THEMES[this.prefs.theme], this.prefs.pieceSet);
     applySceneAtmosphere(this.scene, this.light, THEMES[this.prefs.theme]);
     this.unsubscribePrefs = subscribePrefs((prefs) => this.applyPrefs(prefs));
 
@@ -198,6 +198,13 @@ export class GameScene {
       const theme = THEMES[prefs.theme];
       this.board.applyTheme(theme);
       applySceneAtmosphere(this.scene, this.light, theme);
+    }
+    if (prefs.pieceSet !== previous.pieceSet) {
+      this.cancelSelection();
+      this.board.setPieceSet(prefs.pieceSet, this.chessGame.placedPieces());
+      if (this.chessGame.isCheck()) {
+        this.board.highlightKingInCheck(this.chessGame.getCurrentTurn());
+      }
     }
   }
 

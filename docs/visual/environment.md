@@ -31,7 +31,7 @@ A copy-paste bug assigns a material intended for the extended ground onto `groun
 
 ### UI chrome around the scene
 
-Menus sit in CSS, not in the 3D scene. Dark panel `rgba(30, 30, 40, 0.9)`, rust border. `theme.css` sets `body` background image `../../assets/menu_background.png` (file missing in the repo). `overflow: hidden` on `body`.
+Menus sit in CSS, not in the 3D scene. Dark panel `rgba(30, 30, 40, 0.9)`, rust border. `theme.css` gives `body` a CSS rust gradient (`#3a1c10` to `#0d0b0c`); there is no background image. `overflow: hidden` on `body`.
 
 No post-process (bloom, SSAO, FXAA) is configured.
 

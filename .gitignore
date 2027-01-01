@@ -19,3 +19,4 @@ assets/editor
 backend/.env
 frontend/public/stockfish/
 frontend/dist/
+desktop-dist/

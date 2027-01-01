@@ -4,12 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
+  "main": "electron/main.mjs",
   "workspaces": [
     "frontend"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=frontend",
     "build": "npm run build --workspace=frontend",
+    "play": "node scripts/play.mjs",
+    "desktop:win": "npm run build && electron-builder --win --x64 --dir",
     "lint": "eslint \"frontend/src/**/*.{js,ts,tsx}\"",
     "lint:fix": "eslint \"frontend/src/**/*.{js,ts,tsx}\"",
     "format": "prettier --write \"frontend/src/**/*.{js,ts,tsx}\"",
@@ -48,6 +51,33 @@
     "husky": "^9.1.7",
     "lint-staged": "^15.4.3",
     "prettier": "^3.5.0",
-    "semantic-release": "^24.2.3"
+    "semantic-release": "^24.2.3",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.rusticknights.app",
+    "productName": "Rustic Knights",
+    "executableName": "RusticKnights",
+    "npmRebuild": false,
+    "asar": true,
+    "directories": {
+      "output": "desktop-dist"
+    },
+    "files": [
+      "electron/**/*",
+      "scripts/static-app.mjs",
+      "frontend/dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ]
+    }
   }
 }

@@ -24,7 +24,16 @@ export default [
         WebSocket: "readonly",
         HTMLElement: "readonly",
         HTMLCanvasElement: "readonly",
-        CanvasRenderingContext2D: "readonly"
+        CanvasRenderingContext2D: "readonly",
+        URLSearchParams: "readonly",
+        HTMLDivElement: "readonly",
+        Worker: "readonly",
+        URL: "readonly",
+        MessageEvent: "readonly",
+        navigator: "readonly",
+        fetch: "readonly",
+        HTMLInputElement: "readonly",
+        performance: "readonly"
       }
     },
     plugins: {

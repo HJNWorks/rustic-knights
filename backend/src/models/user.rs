@@ -1,7 +1,7 @@
 // src/models/user.rs
 use serde::{Deserialize, Serialize};
 use mongodb::bson::oid::ObjectId;
-use jsonwebtoken::{encode, EncodingKey, Header};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use chrono::{Utc, Duration};
 use std::env;
 use bcrypt::verify;
@@ -19,13 +19,27 @@ pub struct User {
     pub is_guest: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct Claims {
-    pub sub: String,         // Subject (user ID)
-    pub username: String,    // Username
-    pub is_guest: bool,      // Guest flag
-    pub exp: usize,          // Expiration time
-    pub iat: usize,          // Issued at
+    pub sub: String,
+    pub username: String,
+    pub is_guest: bool,
+    pub exp: usize,
+    pub iat: usize,
+}
+
+pub fn jwt_secret() -> String {
+    env::var("JWT_SECRET").unwrap_or_else(|_| "change_me".to_string())
+}
+
+pub fn decode_token(token: &str) -> Option<Claims> {
+    decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(jwt_secret().as_bytes()),
+        &Validation::default(),
+    )
+    .ok()
+    .map(|data| data.claims)
 }
 
 impl User {
@@ -48,7 +62,7 @@ impl User {
             iat: now.timestamp() as usize,
         };
         
-        let secret = env::var("JWT_SECRET").unwrap_or_else(|_| "your_jwt_secret_key".to_string());
+        let secret = jwt_secret();
         
         encode(
             &Header::default(),

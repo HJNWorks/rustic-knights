@@ -2,8 +2,9 @@
 use actix_web::{post, get, web, HttpResponse, Result, Error};
 use serde::{Deserialize, Serialize};
 use crate::models::user::User;
-use crate::db::mongodb::DbConnection;
+use crate::db::mongodb::{AppDbError, DbConnection};
 use log::error;
+use std::error::Error as StdError;
 
 #[derive(Deserialize)]
 pub struct LoginRequest {
@@ -27,14 +28,31 @@ pub struct AuthResponse {
 }
 
 // Convert MongoDB errors to Actix errors
+fn db_error_message(err: &mongodb::error::Error) -> String {
+    if let Some(custom) = err.get_custom::<AppDbError>() {
+        return custom.0.clone();
+    }
+    if let Some(source) = StdError::source(err) {
+        return source.to_string();
+    }
+    err.to_string()
+}
+
 fn map_db_err(err: mongodb::error::Error) -> Error {
-    error!("Database error: {}", err);
-    
-    // Check for specific error types
-    if err.to_string().contains("Username already exists") {
+    let message = db_error_message(&err);
+    error!("Database error: {}", message);
+
+    if message.contains("Username already exists")
+        || message.contains("E11000")
+        || message.contains("duplicate")
+    {
         return actix_web::error::ErrorConflict("Username already exists");
     }
-    
+
+    if message.contains("Empty password") {
+        return actix_web::error::ErrorBadRequest("Empty password");
+    }
+
     actix_web::error::ErrorInternalServerError("Database error occurred")
 }
 

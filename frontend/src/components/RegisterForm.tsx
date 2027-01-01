@@ -16,31 +16,31 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Clear previous errors
     setLocalError(null);
-    
+
     // Validate form
     if (!username.trim()) {
       setLocalError('Username is required');
       return;
     }
-    
+
     if (!password) {
       setLocalError('Password is required');
       return;
     }
-    
+
     if (password !== confirmPassword) {
       setLocalError('Passwords do not match');
       return;
     }
-    
+
     if (!email.trim() || !email.includes('@')) {
       setLocalError('Valid email is required');
       return;
     }
-    
+
     try {
       await register({ username, password, email });
       onClose(); // Close the form after successful registration
@@ -52,13 +52,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
   return (
     <div className="auth-form register-form">
       <h2>Create Account</h2>
-      
-      {(error || localError) && (
-        <div className="error-message">
-          {error || localError}
-        </div>
-      )}
-      
+
+      {(error || localError) && <div className="error-message">{error || localError}</div>}
+
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="username">Username</label>
@@ -70,7 +66,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-group">
           <label htmlFor="email">Email</label>
           <input
@@ -81,7 +77,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-group">
           <label htmlFor="password">Password</label>
           <input
@@ -92,7 +88,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-group">
           <label htmlFor="confirmPassword">Confirm Password</label>
           <input
@@ -103,7 +99,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
             disabled={loading}
           />
         </div>
-        
+
         <div className="form-actions">
           <button type="button" onClick={onClose} disabled={loading}>
             Cancel
@@ -113,7 +109,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
           </button>
         </div>
       </form>
-      
+
       <div className="form-footer">
         <p>
           Already have an account?{' '}
@@ -126,4 +122,4 @@ const RegisterForm: React.FC<RegisterFormProps> = ({ onClose, onShowLogin }) => 
   );
 };
 
-export default RegisterForm; 
+export default RegisterForm;

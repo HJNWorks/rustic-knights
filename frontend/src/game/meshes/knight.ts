@@ -1,88 +1,103 @@
 import { Scene, Vector3, MeshBuilder, Mesh } from '@babylonjs/core';
 
+// Rustic knight. Body, neck, head and muzzle are overlapping ellipsoids so the profile is one
+// continuous shape instead of boxes on a tilted cylinder. The snout points to +Z.
+function ellipsoid(name: string, scene: Scene, radii: Vector3, at: Vector3, tiltX: number): Mesh {
+  const mesh = MeshBuilder.CreateSphere(name, { diameter: 2, segments: 24 }, scene);
+  mesh.scaling = radii;
+  mesh.position = at;
+  mesh.rotation.x = tiltX;
+  return mesh;
+}
+
 export function createKnightMesh(scene: Scene): Mesh {
-    // Create the base
-    const base = MeshBuilder.CreateCylinder('knightBase', {
-        height: 0.1,
-        diameter: 0.35,
-        tessellation: 32
-    }, scene);
+  const base = MeshBuilder.CreateCylinder(
+    'knightBase',
+    {
+      height: 0.1,
+      diameter: 0.35,
+      tessellation: 32,
+    },
+    scene
+  );
 
-    // Create the body
-    const body = MeshBuilder.CreateCylinder('knightBody', {
-        height: 0.4,
-        diameterTop: 0.2,
-        diameterBottom: 0.3,
-        tessellation: 32
-    }, scene);
-    body.position.y = 0.25;
+  const body = MeshBuilder.CreateCylinder(
+    'knightBody',
+    {
+      height: 0.3,
+      diameterTop: 0.22,
+      diameterBottom: 0.3,
+      tessellation: 32,
+    },
+    scene
+  );
+  body.position.y = 0.2;
 
-    // Create the neck
-    const neck = MeshBuilder.CreateCylinder('knightNeck', {
-        height: 0.2,
-        diameter: 0.18,
-        tessellation: 32
-    }, scene);
-    neck.position.y = 0.55;
-    neck.rotation.x = Math.PI * 0.15;
+  const chest = ellipsoid(
+    'knightChest',
+    scene,
+    new Vector3(0.12, 0.14, 0.13),
+    new Vector3(0, 0.4, 0.02),
+    0
+  );
+  const neck = ellipsoid(
+    'knightNeck',
+    scene,
+    new Vector3(0.085, 0.17, 0.1),
+    new Vector3(0, 0.55, 0),
+    -0.35
+  );
+  const head = ellipsoid(
+    'knightHead',
+    scene,
+    new Vector3(0.08, 0.09, 0.14),
+    new Vector3(0, 0.7, 0.07),
+    0.45
+  );
+  const muzzle = ellipsoid(
+    'knightMuzzle',
+    scene,
+    new Vector3(0.06, 0.06, 0.08),
+    new Vector3(0, 0.64, 0.19),
+    0.6
+  );
+  const mane = ellipsoid(
+    'knightMane',
+    scene,
+    new Vector3(0.04, 0.18, 0.05),
+    new Vector3(0, 0.6, -0.09),
+    -0.3
+  );
 
-    // Create the horse head using boxes and cylinders
-    const headBase = MeshBuilder.CreateBox('knightHeadBase', {
-        height: 0.25,
-        width: 0.2,
-        depth: 0.35
-    }, scene);
-    headBase.position.y = 0.7;
-    headBase.position.z = 0.1;
-    headBase.rotation.x = Math.PI * 0.15;
+  const ear1 = MeshBuilder.CreateCylinder(
+    'knightEar1',
+    {
+      height: 0.09,
+      diameterTop: 0.0,
+      diameterBottom: 0.05,
+      tessellation: 8,
+    },
+    scene
+  );
+  ear1.position = new Vector3(0.04, 0.8, 0.02);
+  ear1.rotation = new Vector3(-0.2, 0, -0.25);
 
-    // Create the snout
-    const snout = MeshBuilder.CreateBox('knightSnout', {
-        height: 0.15,
-        width: 0.15,
-        depth: 0.25
-    }, scene);
-    snout.position.y = 0.7;
-    snout.position.z = 0.3;
-    snout.rotation.x = Math.PI * 0.1;
+  const ear2 = ear1.clone('knightEar2');
+  ear2.position.x = -0.04;
+  ear2.rotation.z = 0.25;
 
-    // Create the ears (two triangular prisms)
-    const ear1 = MeshBuilder.CreateCylinder('knightEar1', {
-        height: 0.2,
-        diameterTop: 0.01,
-        diameterBottom: 0.08,
-        tessellation: 3
-    }, scene);
-    ear1.position = new Vector3(0.08, 0.85, 0.1);
-    ear1.rotation = new Vector3(Math.PI * 0.15, 0, Math.PI * 0.2);
+  const merged = Mesh.MergeMeshes(
+    [base, body, chest, neck, head, muzzle, mane, ear1, ear2],
+    true,
+    true,
+    undefined,
+    false,
+    true
+  );
 
-    const ear2 = ear1.clone('knightEar2');
-    ear2.position.x = -0.08;
-    ear2.rotation.y = -Math.PI * 0.2;
+  if (merged) {
+    merged.name = 'knight';
+  }
 
-    // Create the mane
-    const mane = MeshBuilder.CreateCylinder('knightMane', {
-        height: 0.3,
-        diameter: 0.1,
-        tessellation: 32
-    }, scene);
-    mane.position = new Vector3(-0.05, 0.7, 0);
-    mane.rotation.x = Math.PI * 0.5;
-    mane.scaling = new Vector3(1, 0.7, 1);
-
-    // Merge all meshes
-    const merged = Mesh.MergeMeshes(
-        [base, body, neck, headBase, snout, ear1, ear2, mane],
-        true,
-        true,
-        undefined,
-        false,
-        true
-    );
-
-    if (merged) {
-        merged.name = 'knight';
-    }
-
-    return merged || base; // Fallback to base if merge fails
-} 
+  return merged || base;
+}

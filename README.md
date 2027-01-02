@@ -58,7 +58,7 @@ Also in the game:
 
 ## Requirements
 
-- Node.js 20 or newer, with npm
+- Node.js 24 (pinned in `.node-version`), with npm
 - For online play: Rust (stable) to run the server in `backend/`. MongoDB is optional; without `MONGODB_URI` the server keeps everything in memory.
 
 ## Setup

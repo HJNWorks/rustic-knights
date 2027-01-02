@@ -18,8 +18,7 @@
     "format": "prettier --write \"frontend/src/**/*.{js,ts,tsx}\"",
     "format:check": "prettier --check \"frontend/src/**/*.{js,ts,tsx}\"",
     "prepare": "husky",
-    "typecheck": "npm run typecheck --workspace=frontend",
-    "release": "semantic-release"
+    "typecheck": "npm run typecheck --workspace=frontend"
   },
   "dependencies": {
     "@types/react": "^19.0.8",
@@ -34,26 +33,21 @@
     ]
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.8.0",
-    "@commitlint/config-conventional": "^19.8.0",
-    "@eslint/js": "^9.21.0",
-    "@semantic-release/changelog": "^6.0.3",
-    "@semantic-release/git": "^10.0.1",
-    "@semantic-release/github": "^11.0.3",
-    "@semantic-release/npm": "^12.0.2",
-    "@typescript-eslint/eslint-plugin": "^8.23.0",
-    "@typescript-eslint/parser": "^8.23.0",
-    "eslint": "^9.20.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^9.39.5",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.1",
+    "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.3",
     "eslint-plugin-react": "^7.37.4",
     "eslint-plugin-react-hooks": "^5.2.0",
     "husky": "^9.1.7",
-    "lint-staged": "^15.4.3",
-    "prettier": "^3.5.0",
-    "semantic-release": "^24.2.3",
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.5.0"
   },
   "build": {
     "appId": "com.rusticknights.app",
@@ -80,6 +74,19 @@
           ]
         }
       ]
+    }
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "tar": "^8.2.1",
+      "minimatch": "^11.0.8",
+      "semver": "^7.8.6"
+    },
+    "node-gyp": {
+      "tar": "^8.2.1"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.8"
     }
   }
 }

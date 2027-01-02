@@ -1,8 +1,8 @@
 # Versioning
 
-The project uses [Semantic Versioning](https://semver.org/) `MAJOR.MINOR.PATCH`. Current series: **0.1.0**.
+The project uses [Semantic Versioning](https://semver.org/) `MAJOR.MINOR.PATCH`. Current series: **0.2.x**.
 
-Versions are **not** edited by hand on `main`. [semantic-release](https://semantic-release.gitbook.io/) runs on push to `main` after `lint-and-build` succeeds.
+Versions are **not** edited by hand on `main`. [semantic-release](https://semantic-release.gitbook.io/) runs on push to `main` after `lint-and-build` and `cargo-check` succeed. The CI job runs it with `npx` on Node 26 (semantic-release 26 needs Node 26), so it is not a dev dependency.
 
 ## How a version is chosen
 

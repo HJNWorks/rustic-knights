@@ -51,9 +51,11 @@ PR into `main`. After the release job, merge `main` into `develop`.
 Workflow: `.github/workflows/ci.yml`
 
 - Triggers: push and pull request to `main` and `develop`
-- `lint-and-build`: Node 20, `npm ci`, lint, typecheck, build
-- `cargo-check`: stable Rust, `Swatinem/rust-cache`, `cargo check --manifest-path backend/Cargo.toml` (no libtorch)
-- `release`: only on push to `main`
+- `lint-and-build`: Node from `.node-version` (24), `npm ci`, `npm audit --audit-level=high`, lint, typecheck, build
+- `cargo-check`: stable Rust, `Swatinem/rust-cache`, `cargo check` and `cargo test` on `backend/` (no libtorch)
+- `release`: only on push to `main`, after both jobs pass. Runs semantic-release 26 on Node 26 through `npx` with pinned versions; semantic-release is not in `package.json`
+
+Dependabot (`.github/dependabot.yml`) opens weekly update PRs for npm, cargo and GitHub Actions, with minor and patch updates grouped.
 
 GitHub branch protection (require PRs on `main` and `develop`) is set in the repository settings UI, not in this repo.
 

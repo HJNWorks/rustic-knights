@@ -14,16 +14,19 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version-file: .node-version
           cache: "npm"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
       - name: Run ESLint
         run: npm run lint
@@ -38,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -51,31 +54,35 @@ jobs:
       - name: Check Rust backend
         run: cargo check --manifest-path backend/Cargo.toml
 
+      - name: Test Rust backend
+        run: cargo test --manifest-path backend/Cargo.toml
+
   release:
-    needs: lint-and-build
+    needs: [lint-and-build, cargo-check]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
       contents: write
-      id-token: write
+      issues: write
+      pull-requests: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      # semantic-release 26 needs Node 26. It runs only here, so it is not in package.json.
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
-          cache: "npm"
-
-      - name: Install dependencies
-        run: npm ci
+          node-version: "26"
 
       - name: Release
-        run: npx semantic-release
+        run: >-
+          npx --yes
+          -p semantic-release@26.0.3
+          -p @semantic-release/changelog@8.0.0
+          -p @semantic-release/git@12.0.0
+          semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The release commit carries the changelog; skip local commit hooks.
-          HUSKY: 0

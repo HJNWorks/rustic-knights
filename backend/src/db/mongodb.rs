@@ -72,7 +72,7 @@ impl DbConnection {
     pub async fn find_user(&self, username: &str) -> Result<User, mongodb::error::Error> {
         if let Some(db) = &self.db {
             let collection = db.collection("users");
-            match collection.find_one(doc! { "username": username }, None).await? {
+            match collection.find_one(doc! { "username": username }).await? {
                 Some(user) => Ok(user),
                 None => Err(custom_err("User not found"))
             }
@@ -90,7 +90,7 @@ impl DbConnection {
     pub async fn find_user_by_id(&self, id: &ObjectId) -> Result<User, mongodb::error::Error> {
         if let Some(db) = &self.db {
             let collection = db.collection("users");
-            match collection.find_one(doc! { "_id": id }, None).await? {
+            match collection.find_one(doc! { "_id": id }).await? {
                 Some(user) => Ok(user),
                 None => Err(custom_err("User not found"))
             }
@@ -113,7 +113,7 @@ impl DbConnection {
         if let Some(db) = &self.db {
             let collection: Collection<User> = db.collection("users");
             if collection
-                .find_one(doc! { "username": &user.username }, None)
+                .find_one(doc! { "username": &user.username })
                 .await?
                 .is_some()
             {
@@ -124,7 +124,7 @@ impl DbConnection {
                 .map_err(|e| custom_err(format!("Failed to hash password: {}", e)))?;
             user.password_hash = hashed_password;
             user.id = Some(ObjectId::new());
-            collection.insert_one(&user, None).await?;
+            collection.insert_one(&user).await?;
             Ok(user)
         } else if let Some(in_memory) = &self.in_memory {
             {
@@ -174,7 +174,7 @@ impl DbConnection {
     pub async fn create_game(&self, game: GameSession) -> Result<String, mongodb::error::Error> {
         if let Some(db) = &self.db {
             let collection: Collection<GameSession> = db.collection("games");
-            let result = collection.insert_one(&game, None).await?;
+            let result = collection.insert_one(&game).await?;
             
             // Get the _id from the result and convert to string
             let id = result.inserted_id.as_object_id()
@@ -202,7 +202,7 @@ impl DbConnection {
             let object_id = ObjectId::parse_str(game_id)
                 .map_err(|e| custom_err(format!("Invalid game ID: {}", e)))?;
             let collection: Collection<GameSession> = db.collection("games");
-            match collection.find_one(doc! { "_id": object_id }, None).await? {
+            match collection.find_one(doc! { "_id": object_id }).await? {
                 Some(game) => Ok(game),
                 None => Err(custom_err("Game not found")),
             }
@@ -235,8 +235,7 @@ impl DbConnection {
             collection
                 .update_one(
                     doc! { "_id": object_id },
-                    doc! { "$set": { "moves": moves, "fen": fen, "status": status, "result": result } },
-                    None,
+                    doc! { "$set": { "moves": moves, "fen": fen, "status": status, "result": result } }
                 )
                 .await?;
             Ok(())
@@ -264,7 +263,7 @@ impl DbConnection {
             
             // Find the game
             let collection: Collection<GameSession> = db.collection("games");
-            let mut game: GameSession = match collection.find_one(doc! { "_id": object_id }, None).await? {
+            let mut game: GameSession = match collection.find_one(doc! { "_id": object_id }).await? {
                 Some(game) => game,
                 None => return Err(custom_err("Game not found"))
             };
@@ -283,8 +282,7 @@ impl DbConnection {
                 
                 collection.update_one(
                     doc! { "_id": object_id },
-                    doc! { "$set": { "black_player": &game.black_player, "status": status_str } },
-                    None
+                    doc! { "$set": { "black_player": &game.black_player, "status": status_str } }
                 ).await?;
                 
                 Ok(game)
@@ -327,7 +325,7 @@ pub async fn connect() -> Result<DbConnection, mongodb::error::Error> {
     let client = Client::with_options(client_options)?;
     let db = client.database(&database_name);
     
-    client.list_database_names(None, None).await?;
+    client.list_database_names().await?;
     info!("Successfully connected to MongoDB");
 
     let index_options = IndexOptions::builder().unique(true).build();
@@ -336,7 +334,7 @@ pub async fn connect() -> Result<DbConnection, mongodb::error::Error> {
         .options(index_options)
         .build();
     db.collection::<User>("users")
-        .create_index(username_index, None)
+        .create_index(username_index)
         .await?;
 
     Ok(DbConnection::new(db))

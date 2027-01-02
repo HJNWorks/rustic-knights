@@ -8,9 +8,9 @@ edition = "2021"
 [dependencies]
 tokio = { version = "1", features = ["full"] }
 actix = "0.13"
-actix-web = "4.0"
+actix-web = { version = "4.25", default-features = false, features = ["macros", "compress-gzip", "http2", "unicode", "compat", "ws"] }
 actix-web-actors = "4.1"
-actix-cors = "0.6"
+actix-cors = "0.7"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 uuid = { version = "1.2", features = ["v4", "serde"] }
@@ -20,6 +20,6 @@ env_logger = "0.11"
 log = "0.4"
 dotenv = "0.15"
 bcrypt = "0.13"
-jsonwebtoken = "8.2"
+jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }
 chrono = { version = "0.4", features = ["serde"] }
 shakmaty = "0.30.2"

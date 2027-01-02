@@ -33,13 +33,10 @@ pub fn jwt_secret() -> String {
 }
 
 pub fn decode_token(token: &str) -> Option<Claims> {
-    decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(jwt_secret().as_bytes()),
-        &Validation::default(),
-    )
-    .ok()
-    .map(|data| data.claims)
+    let key = DecodingKey::from_secret(jwt_secret().as_bytes()).ok()?;
+    decode::<Claims>(token, &key, &Validation::default())
+        .ok()
+        .map(|data| data.claims)
 }
 
 impl User {
@@ -62,13 +59,8 @@ impl User {
             iat: now.timestamp() as usize,
         };
         
-        let secret = jwt_secret();
-        
-        encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(secret.as_bytes()),
-        )
+        let key = EncodingKey::from_secret(jwt_secret().as_bytes())?;
+        encode(&Header::default(), &claims, &key)
     }
     
     pub fn new_guest() -> Self {
